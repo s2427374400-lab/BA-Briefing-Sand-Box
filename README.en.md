@@ -22,7 +22,7 @@
   </p>
 </div>
 
-> **Fusion edition**: this repository is based on [exusiaiwei/ba-sandbox](https://github.com/exusiaiwei/ba-sandbox), with BA-Briefing replay/unit-label/annotation features merged in and a Windows single-file executable (`断箭沙盘.exe`, Node SEA, built by `scripts/package-win.mjs`) provided on the [Releases](https://github.com/s2427374400-lab/BA-Briefing-Sand-Box/releases) page. Signed with an SSH detached signature (`断箭沙盘.exe.sig` + `allowed_signers`).
+> **Fusion edition**: this repository is based on [exusiaiwei/ba-sandbox](https://github.com/exusiaiwei/ba-sandbox), with BA-Briefing replay/unit-label/annotation features merged in and a Windows single-file executable (`ba-sandbox.exe`, Node SEA, built by `scripts/package-win.mjs`) provided on the [Releases](https://github.com/s2427374400-lab/BA-Briefing-Sand-Box/releases) page. Signed with an SSH detached signature (`ba-sandbox.exe.sig` + `allowed_signers`).
 
 ## ✨ Features
 

@@ -30,18 +30,18 @@
 - **射程圈**：带雷达的防空导弹按雷达倍率放大低空 / 高空射程（近程 SHORAD ×1.25/×1，远程 LongRange ×2/×3，能力取自游戏库 `AbilitiesJson`），圈标签第二行标注「低空 / 高空」；雷达关闭自动恢复原值。其余武器照旧绘制。
 - **讲解式配色**：颜色条目可新建 / 重命名 / 改色，**每人本机一份**（`localStorage["ba-sandbox:palette"]`）；讲解师上任时把本人配色上传同步服务、任期内实时同步，其他成员只读加载讲师的配色，讲师卸任 / 断线即清空并自动恢复各自本机配色。工具栏固定 5 个颜色按钮，滚轮轮换显示。
 - **回放配色**：我方 / 敌方槽位 0–4 + 残骸 / 烟幕颜色（`ba-sandbox:replayPalette`）；标注本身直接保存 RGB（`#rrggbb`），不依赖配色 id。
-- **打包**：`node scripts/package-win.mjs` 生成单文件 `断箭沙盘.exe`（Node 24 SEA，内嵌静态站点 `static.bin` + 房间同步服务，双击即用）。
+- **打包**：`node scripts/package-win.mjs` 生成单文件 `断箭沙盘.exe`（Node 24 SEA，内嵌静态站点 `static.bin` + 房间同步服务，双击即用）；仓库 Release 附件里以 ASCII 名 `ba-sandbox.exe` 提供（GitHub 附件名不支持中文）。
 
 ### 下载（Windows）
 
-从 [Releases](https://github.com/s2427374400-lab/BA-Briefing-Sand-Box/releases) 下载 `断箭沙盘.exe`（约 217 MB）双击运行：自动启动本地服务（http://127.0.0.1:4173/）并用默认浏览器打开；数据（房间文档 / 共享回放）放在 exe 同目录的 `data\`。重新打包需要 Node 24 与 `esbuild`、`postject`（见 `scripts/package-win.mjs` 顶部注释）。
+从 [Releases](https://github.com/s2427374400-lab/BA-Briefing-Sand-Box/releases) 下载 `ba-sandbox.exe`（即 `断箭沙盘.exe`，约 217 MB）双击运行：自动启动本地服务（http://127.0.0.1:4173/）并用默认浏览器打开；数据（房间文档 / 共享回放）放在 exe 同目录的 `data\`。重新打包需要 Node 24 与 `esbuild`、`postject`（见 `scripts/package-win.mjs` 顶部注释）。
 
 ### 校验（SSH 分离签名）
 
-Release 附件里的 `断箭沙盘.exe.sig` 是对 exe 的 SSH 分离签名（Ed25519 公钥 `s2427374400@gmail.com`，指纹 `SHA256:eAoPkNVq+SPuE/b5ReXlkFRkF0owSur9JNy3XrYC754`），`allowed_signers` 为对应公钥，`SHA256SUMS.txt` 为文件摘要：
+Release 附件里的 `ba-sandbox.exe.sig` 是对 `ba-sandbox.exe` 的 SSH 分离签名（Ed25519 公钥 `s2427374400@gmail.com`，指纹 `SHA256:eAoPkNVq+SPuE/b5ReXlkFRkF0owSur9JNy3XrYC754`），`allowed_signers` 为对应公钥，`SHA256SUMS.txt` 为文件摘要（重命名不影响签名，签的是文件内容）：
 
 ```powershell
-ssh-keygen -Y verify -f allowed_signers -I s2427374400@gmail.com -n file -s 断箭沙盘.exe.sig < 断箭沙盘.exe
+ssh-keygen -Y verify -f allowed_signers -I s2427374400@gmail.com -n file -s ba-sandbox.exe.sig < ba-sandbox.exe
 # Good "file" signature for s2427374400@gmail.com with ED25519 key ...
 ```
 
