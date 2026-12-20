@@ -13,7 +13,10 @@ const DIST = path.join(ROOT, "dist");
 const RELEASE = path.join(ROOT, "release");
 const NODE = process.execPath;
 const OUT_NAME = process.argv[2] || "断箭沙盘.exe";
-const TOOLS = process.env.PACK_TOOLS || path.resolve(ROOT, "..", "packager", "node_modules");
+const TOOLS = process.env.PACK_TOOLS
+  || (fs.existsSync(path.join(ROOT, "packager", "node_modules"))
+    ? path.join(ROOT, "packager", "node_modules")
+    : path.resolve(ROOT, "..", "packager", "node_modules"));
 const require = createRequire(TOOLS + "/");
 const esbuild = require("esbuild");
 const postjectCli = path.join(TOOLS, "postject", "dist", "cli.js");
