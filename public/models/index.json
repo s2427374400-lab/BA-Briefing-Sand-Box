@@ -1,0 +1,288 @@
+{
+ "apc_ru": {
+  "file": "apc_ru.glb",
+  "kind": "unit",
+  "size": [
+   0.3755,
+   0.5211,
+   1
+  ],
+  "tris": 13989,
+  "bytes": 458832
+ },
+ "apc_us": {
+  "file": "apc_us.glb",
+  "kind": "unit",
+  "size": [
+   0.4409,
+   0.442,
+   1
+  ],
+  "tris": 46401,
+  "bytes": 2013424
+ },
+ "heli_ru": {
+  "file": "heli_ru.glb",
+  "kind": "unit",
+  "size": [
+   0.7719,
+   0.2427,
+   1
+  ],
+  "tris": 41333,
+  "bytes": 968960
+ },
+ "heli_us": {
+  "file": "heli_us.glb",
+  "kind": "unit",
+  "size": [
+   0.7834,
+   0.2733,
+   1
+  ],
+  "tris": 13994,
+  "bytes": 1249880
+ },
+ "ifv_ru": {
+  "file": "ifv_ru.glb",
+  "kind": "unit",
+  "size": [
+   0.4784,
+   0.4134,
+   1
+  ],
+  "tris": 16988,
+  "bytes": 1148720
+ },
+ "ifv_us": {
+  "file": "ifv_us.glb",
+  "kind": "unit",
+  "size": [
+   0.5429,
+   0.5468,
+   1
+  ],
+  "tris": 15694,
+  "bytes": 565948
+ },
+ "inf_ru": {
+  "file": "inf_ru.glb",
+  "kind": "unit",
+  "size": [
+   1,
+   2.0006,
+   0.9753
+  ],
+  "tris": 10852,
+  "bytes": 1130944
+ },
+ "jet_ru": {
+  "file": "jet_ru.glb",
+  "kind": "unit",
+  "size": [
+   0.9193,
+   0.2999,
+   1
+  ],
+  "tris": 13998,
+  "bytes": 296636
+ },
+ "jet_us": {
+  "file": "jet_us.glb",
+  "kind": "unit",
+  "size": [
+   0.6955,
+   0.3568,
+   1
+  ],
+  "tris": 35048,
+  "bytes": 2163100
+ },
+ "light_ru": {
+  "file": "light_ru.glb",
+  "kind": "unit",
+  "size": [
+   0.4901,
+   0.4866,
+   1
+  ],
+  "tris": 58114,
+  "bytes": 2176880
+ },
+ "light_us": {
+  "file": "light_us.glb",
+  "kind": "unit",
+  "size": [
+   0.5426,
+   0.3996,
+   1
+  ],
+  "tris": 14016,
+  "bytes": 580188
+ },
+ "tank_ru": {
+  "file": "tank_ru.glb",
+  "kind": "unit",
+  "size": [
+   0.3871,
+   0.2933,
+   1
+  ],
+  "tris": 19383,
+  "bytes": 842184
+ },
+ "tank_us": {
+  "file": "tank_us.glb",
+  "kind": "unit",
+  "size": [
+   0.3902,
+   0.3334,
+   1
+  ],
+  "tris": 49267,
+  "bytes": 1063048
+ },
+ "truck_ru": {
+  "file": "truck_ru.glb",
+  "kind": "unit",
+  "size": [
+   0.4039,
+   0.4326,
+   1
+  ],
+  "tris": 8492,
+  "bytes": 245604
+ },
+ "truck_us": {
+  "file": "truck_us.glb",
+  "kind": "unit",
+  "size": [
+   0.3245,
+   0.2864,
+   1
+  ],
+  "tris": 8477,
+  "bytes": 487332
+ },
+ "chess_set": {
+  "file": "chess_set.glb",
+  "kind": "prop",
+  "size": [
+   0.5526,
+   0.112,
+   0.5519
+  ],
+  "tris": 15998,
+  "bytes": 484136
+ },
+ "cigarette_pack": {
+  "file": "cigarette_pack.glb",
+  "kind": "prop",
+  "size": [
+   0.0556,
+   0.1027,
+   0.0295
+  ],
+  "tris": 5999,
+  "bytes": 110428
+ },
+ "magnifying_glass_01": {
+  "file": "magnifying_glass_01.glb",
+  "kind": "prop",
+  "size": [
+   0.1321,
+   0.2716,
+   0.0267
+  ],
+  "tris": 5998,
+  "bytes": 86932
+ },
+ "round_spectacles": {
+  "file": "round_spectacles.glb",
+  "kind": "prop",
+  "size": [
+   0.1578,
+   0.0463,
+   0.149
+  ],
+  "tris": 5998,
+  "bytes": 156216
+ },
+ "russian_food_cans_01": {
+  "file": "russian_food_cans_01.glb",
+  "kind": "prop",
+  "size": [
+   0.1424,
+   0.0849,
+   0.0462
+  ],
+  "tris": 1348,
+  "bytes": 84436
+ },
+ "vintage_binocular": {
+  "file": "vintage_binocular.glb",
+  "kind": "prop",
+  "size": [
+   0.1939,
+   0.0684,
+   0.1992
+  ],
+  "tris": 6000,
+  "bytes": 189656
+ },
+ "vintage_lighter": {
+  "file": "vintage_lighter.glb",
+  "kind": "prop",
+  "size": [
+   0.0796,
+   0.065,
+   0.014
+  ],
+  "tris": 3366,
+  "bytes": 122452
+ },
+ "vintage_pocket_watch": {
+  "file": "vintage_pocket_watch.glb",
+  "kind": "prop",
+  "size": [
+   0.0613,
+   0.0799,
+   0.0136
+  ],
+  "tris": 5998,
+  "bytes": 143196
+ },
+ "inf_us": {
+  "file": "inf_us.glb",
+  "kind": "unit",
+  "size": [
+   0.6652,
+   1.9321,
+   1
+  ],
+  "tris": 6994,
+  "bytes": 475344
+ },
+ "prop_phone": {
+  "file": "prop_phone.glb",
+  "kind": "prop",
+  "size": [
+   4.2709,
+   1.6576,
+   3.7162
+  ],
+  "tris": 5999,
+  "bytes": 229296
+ },
+ "prop_radio": {
+  "file": "prop_radio.glb",
+  "kind": "prop",
+  "size": [
+   34.8671,
+   62.4856,
+   26.2322
+  ],
+  "tris": 5975,
+  "bytes": 339292
+ }
+}

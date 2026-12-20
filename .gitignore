@@ -1,0 +1,16 @@
+node_modules/
+dist/
+release/
+data/
+pack/
+.vite/
+.vite-temp/
+*.log
+*.tmp
+.DS_Store
+.claude/
+assets_src/
+public/game/
+.env
+deploy/.env
+__pycache__/

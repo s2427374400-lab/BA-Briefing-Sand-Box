@@ -1,0 +1,39 @@
+# 自己部署的沙盘：两个容器
+#   web  — nginx，提供 site/ 里的静态文件，并把 /ws/ 转给 sync
+#   sync — 房间同步服务（server/，y-websocket 协议），房间数据存在 ./data
+# 默认只绑定本机 127.0.0.1:8080，由 VPS 上已有的网关 / 反向代理转发进来；需要直接对外时改 BIND。
+# 配置项见 .env.example。
+services:
+  web:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "${BIND:-127.0.0.1}:${PORT:-8080}:80"
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # 可选的访问密码：生成 ./htpasswd 后取消下一行注释，并打开 nginx.conf 里的 auth_basic
+      # - ./htpasswd:/etc/nginx/htpasswd:ro
+    depends_on:
+      - sync
+
+  sync:
+    build: ./server
+    image: ba-sandbox-sync:latest
+    restart: unless-stopped
+    # 不对外开端口，只在 compose 内部网络里给 web 用
+    environment:
+      MAX_ROOMS: ${MAX_ROOMS:-500}
+      MAX_CONN_PER_ROOM: ${MAX_CONN_PER_ROOM:-20}
+      MAX_CONN_TOTAL: ${MAX_CONN_TOTAL:-300}
+      MAX_MESSAGE_BYTES: ${MAX_MESSAGE_BYTES:-1048576}
+      MAX_ROOM_BYTES: ${MAX_ROOM_BYTES:-4194304}
+      MAX_REPLAY_BYTES: ${MAX_REPLAY_BYTES:-67108864}
+      ROOM_TTL_DAYS: ${ROOM_TTL_DAYS:-30}
+    volumes:
+      # 容器里以 uid 1000（node）运行，./data 要归 1000:1000 所有
+      - ./data:/data
+    stop_grace_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+dist
+release
+assets_src
+public/game
+server/node_modules
+server/data
+*.log
+.DS_Store
+.claude

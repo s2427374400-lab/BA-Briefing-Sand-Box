@@ -1,0 +1,288 @@
+[
+ {
+  "slug": "ignalina-powerplant",
+  "name": "Ignalina Powerplant",
+  "nameZh": "伊格纳利纳核电站",
+  "size": [
+   9000.0,
+   6000.0
+  ],
+  "scene": "Ignalina Powerplant",
+  "caps": 8
+ },
+ {
+  "slug": "klaipeda-rift",
+  "name": "Klaipeda Rift",
+  "nameZh": "克莱佩达裂谷",
+  "size": [
+   12000.0,
+   6000.0
+  ],
+  "scene": "Klaipeda",
+  "caps": 9
+ },
+ {
+  "slug": "chernyakhovsky-district",
+  "name": "Chernyakhovsky District",
+  "nameZh": "切尔尼亚霍夫斯克",
+  "size": [
+   9000.0,
+   6000.0
+  ],
+  "scene": "Chernyakhovsk",
+  "caps": 11
+ },
+ {
+  "slug": "kaliningrad",
+  "name": "Kaliningrad",
+  "nameZh": "加里宁格勒",
+  "size": [
+   9000.0,
+   6000.0
+  ],
+  "scene": "Kaliningrad",
+  "caps": 11
+ },
+ {
+  "slug": "kadaga-military-base",
+  "name": "Kadaga Military Base",
+  "nameZh": "卡达加军事基地",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Kadaga Military Base",
+  "caps": 8
+ },
+ {
+  "slug": "jelgavas-pils",
+  "name": "Jelgavas Pils",
+  "nameZh": "叶尔加瓦",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Jelgava",
+  "caps": 9
+ },
+ {
+  "slug": "kronstadt",
+  "name": "Kronstadt",
+  "nameZh": "喀琅施塔得",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Kronstadt",
+  "caps": 0
+ },
+ {
+  "slug": "tallinn-fortress",
+  "name": "Tallinn Fortress",
+  "nameZh": "塔林要塞",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Tallinn Fortress",
+  "caps": 9
+ },
+ {
+  "slug": "chkalovsk-airbase",
+  "name": "Chkalovsk Airbase",
+  "nameZh": "契卡洛夫斯克空军基地",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Airbase",
+  "caps": 10
+ },
+ {
+  "slug": "cold-harbor",
+  "name": "Cold Harbor",
+  "nameZh": "寒水港",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Tallinn Harbour",
+  "caps": 10
+ },
+ {
+  "slug": "nuclear-lenin",
+  "name": "Nuclear Lenin",
+  "nameZh": "核动力列宁号",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "NuclearLenin",
+  "caps": 9
+ },
+ {
+  "slug": "dead-center",
+  "name": "Dead Center",
+  "nameZh": "死亡中心",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Central Village",
+  "caps": 10
+ },
+ {
+  "slug": "highway-of-death",
+  "name": "Highway of Death",
+  "nameZh": "死亡公路",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Frontiers",
+  "caps": 9
+ },
+ {
+  "slug": "baltiisk-peninsula",
+  "name": "Baltiisk Peninsula",
+  "nameZh": "波罗的斯克半岛",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Baltiisk",
+  "caps": 8
+ },
+ {
+  "slug": "coal-mountain",
+  "name": "Coal Mountain",
+  "nameZh": "煤山",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Coal Mountain",
+  "caps": 9
+ },
+ {
+  "slug": "oil-rush",
+  "name": "Oil Rush",
+  "nameZh": "石油热潮",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Oil refinery",
+  "caps": 11
+ },
+ {
+  "slug": "snow-castle",
+  "name": "Snow Castle",
+  "nameZh": "纳尔瓦冰雪城堡",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Narva",
+  "caps": 10
+ },
+ {
+  "slug": "vyborg",
+  "name": "Vyborg",
+  "nameZh": "维堡",
+  "size": [
+   12000.0,
+   6000.0
+  ],
+  "scene": "Vyborg",
+  "caps": 0
+ },
+ {
+  "slug": "the-dam",
+  "name": "The Dam",
+  "nameZh": "考纳斯水坝",
+  "size": [
+   9000.0,
+   6000.0
+  ],
+  "scene": "Dam",
+  "caps": 10
+ },
+ {
+  "slug": "suwalki-gap",
+  "name": "Suwalki Gap",
+  "nameZh": "苏瓦乌基走廊",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Suwalki",
+  "caps": 10
+ },
+ {
+  "slug": "meandering-river",
+  "name": "Meandering River",
+  "nameZh": "蜿蜒之河",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "River",
+  "caps": 11
+ },
+ {
+  "slug": "riga-airport",
+  "name": "Riga Airport",
+  "nameZh": "里加机场",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Airport",
+  "caps": 9
+ },
+ {
+  "slug": "daugavpils",
+  "name": "Daugavpils",
+  "nameZh": "陶格夫匹尔斯",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Daugavpils",
+  "caps": 10
+ },
+ {
+  "slug": "bay-of-winds",
+  "name": "Bay of Winds",
+  "nameZh": "风啸湾",
+  "size": [
+   12000.0,
+   6000.0
+  ],
+  "scene": "Parnu",
+  "caps": 12
+ },
+ {
+  "slug": "ruda-forest",
+  "name": "Ruda Forest",
+  "nameZh": "鲁达森林",
+  "size": [
+   9000.0,
+   9000.0
+  ],
+  "scene": "Ruda",
+  "caps": 9
+ },
+ {
+  "slug": "black-coast",
+  "name": "Black Coast",
+  "nameZh": "黑海岸",
+  "size": [
+   9000.0,
+   6000.0
+  ],
+  "scene": "Coast",
+  "caps": 10
+ }
+]

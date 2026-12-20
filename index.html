@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>断箭战术沙盘</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23181917'/%3E%3Cpath d='M6 24 L16 6 L26 24' fill='none' stroke='%23eab308' stroke-width='3'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <main id="stage">
+      <div id="labels"></div>
+      <div id="replayLabels" hidden></div>
+      <div id="loading" hidden>加载地图…</div>
+      <div id="followBar" hidden><i></i><span></span><small>拖动画面或按 Esc 退出</small><button type="button">退出跟随</button></div>
+      <div id="summonToast" hidden><i></i><span></span><button type="button" data-a="go" class="primary">过去看看</button><button type="button" data-a="follow">跟随</button><button type="button" data-a="x">忽略</button></div>
+      <div id="labelInput" hidden><input type="text" maxlength="60" placeholder="输入标注文字（回车确定，Esc 取消）" /></div>
+    </main>
+
+    <div id="rpKillFeed" hidden aria-live="polite"></div>
+    <div id="rpSyncError" role="alert" hidden>
+      <span></span>
+      <button type="button" id="rpRetry" class="primary">重新同步</button>
+      <button type="button" id="rpDismiss" class="icon" aria-label="关闭提示">×</button>
+    </div>
+
+    <!-- 顶栏：悬浮双岛结构（左：地图与视角上下文 · 中：当前工具提示 · 右：撤销/房间/方案） -->
+    <header id="bar">
+      <div class="hud-cluster" id="hudNav">
+        <div class="brand" title="断箭战术沙盘">
+          <svg width="26" height="28" viewBox="0 0 28 30" fill="none" aria-hidden="true">
+            <path d="M14 1 26 23 14 17 2 23Z" fill="currentColor"/>
+            <path d="m3 26 11-5.5L25 26M14 22v6" stroke="currentColor" stroke-width="2"/>
+            <path d="M14 6v10l7 3.5Z" fill="#60492e"/>
+          </svg>
+          <span>断箭沙盘</span>
+        </div>
+        <span class="sep" aria-hidden="true"></span>
+        <div class="map-picker">
+          <strong id="mapZh" aria-hidden="true">选择地图</strong>
+          <small id="mapEn" aria-hidden="true"></small>
+          <select id="mapSel" aria-label="切换地图" title="切换地图"></select>
+        </div>
+        <div class="seg" id="viewSeg" role="group" aria-label="视角模式">
+          <button type="button" data-v="2d" class="on" title="俯视 2D（T 切换）">2D</button>
+          <button type="button" data-v="3d" title="立体 3D（T 切换）">3D</button>
+        </div>
+        <button type="button" id="northBtn" class="icon" aria-label="转回正北" title="3D：转回正北俯视角" hidden>
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" /><polygon points="12 5 15 12 12 10.5 9 12 12 5" fill="currentColor" stroke="none" /><path d="M12 13.5V19" opacity=".45" />
+          </svg>
+        </button>
+        <button type="button" id="fitBtn" class="icon" aria-label="显示全图" title="显示整张地图（F）">
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9V4h5" /><path d="M20 9V4h-5" /><path d="M4 15v5h5" /><path d="M20 15v5h-5" />
+          </svg>
+        </button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" id="briefBtn" class="pill-btn" aria-pressed="false" aria-label="深色模式" title="切换深色模式，仅自己可见">
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/>
+          </svg>
+          <span>深色模式</span>
+        </button>
+        <button type="button" id="layersBtn" class="pill-btn" aria-expanded="false" aria-controls="layersPanel" title="底图、图层显示与高差设置">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 3 21 8 12 13 3 8 12 3" /><polyline points="3 12.5 12 17.5 21 12.5" /><polyline points="3 17 12 22 21 17" />
+          </svg>
+          <span>图层</span>
+        </button>
+      </div>
+
+      <div id="toolBanner" hidden>
+        <b id="toolBannerName"></b>
+        <span id="toolBannerHint"></span>
+        <button type="button" id="toolBannerExit" title="返回平移（Esc）">Esc</button>
+      </div>
+
+      <div class="hud-cluster" id="hudActions">
+        <div class="btn-pair">
+          <button type="button" id="undoBtn" class="icon" aria-label="撤销" title="撤销（Ctrl+Z）">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+            </svg>
+          </button>
+          <button type="button" id="redoBtn" class="icon" aria-label="重做" title="重做（Ctrl+Shift+Z）">
+            <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 14l5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+            </svg>
+          </button>
+        </div>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" id="roomBtn" class="pill-btn" data-status="local" aria-expanded="false" aria-controls="roomPanel">房间</button>
+        <button type="button" id="chatBtn" class="pill-btn" hidden aria-expanded="false" aria-controls="chatPanel" aria-label="房间聊天" title="房间聊天（Enter）">
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z"/><path d="M7.5 9h9m-9 4H13"/>
+          </svg>
+          <span>聊天</span><b id="chatBadge" hidden></b>
+        </button>
+        <button type="button" id="replayBtn" class="pill-btn" title="加载《断箭》对局回放（.replay.zip），也可直接把文件拖进页面">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" /><polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="currentColor" stroke="none" />
+          </svg>
+          <span>回放</span>
+        </button>
+        <input type="file" id="replayFile" accept=".zip,.replay.zip" hidden />
+        <button type="button" id="planBtn" class="pill-btn" aria-expanded="false" aria-controls="planPanel" title="导出、导入或清空当前地图标注">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><polyline points="14 3 14 8 19 8" />
+          </svg>
+          <span>方案</span>
+        </button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden />
+      </div>
+    </header>
+
+    <!-- 图层与显示弹层（收纳低频开关和滑块，保持顶栏清爽单行） -->
+    <section id="layersPanel" class="popover" hidden aria-label="地图图层与显示设置">
+      <div class="pop-head">
+        <b>地图显示</b>
+        <button type="button" class="icon pop-close" data-close="layersPanel" aria-label="关闭">×</button>
+      </div>
+      <div class="pop-row">
+        <span>底图样式</span>
+        <select id="baseSel" title="底图">
+          <option value="terrain">高程地形</option>
+          <option value="tactical">游戏战术图</option>
+          <option value="brief">深色模式</option>
+        </select>
+      </div>
+      <div class="pop-row" id="iconRow" hidden>
+        <span>单位标牌</span>
+        <select id="iconSel" title="单位图标" hidden>
+          <option value="game">游戏标牌</option>
+          <option value="nato">北约军标</option>
+        </select>
+      </div>
+      <div class="pop-divider"></div>
+      <div class="layer-grid">
+        <label class="chk"><input type="checkbox" id="lyBuildings" checked />建筑体块</label>
+        <label class="chk"><input type="checkbox" id="lyTrees" checked />林木植被</label>
+        <label class="chk"><input type="checkbox" id="lyObjectives" checked />占领与部署</label>
+        <label class="chk" title="回放中显示击毁报幕（最近 6 秒的击毁）"><input type="checkbox" id="lyKillFeed" checked />击毁报幕</label>
+        <label class="chk"><input type="checkbox" id="lyMinis" checked />三维兵模</label>
+        <label class="chk"><input type="checkbox" id="lyGrid" checked />坐标网格</label>
+        <label class="chk"><input type="checkbox" id="lyContours" />等高线</label>
+        <label class="chk"><input type="checkbox" id="lyShadows" checked />实时阴影</label>
+        <label class="chk" title="暂时隐藏树木模型，按地图地表分类标出林地"><input type="checkbox" id="lyForest" />林地范围</label>
+      </div>
+      <div class="pop-divider"></div>
+      <label class="slider-row" title="回放战斗音效音量（0 = 静音；开火与击毁音效按镜头距离衰减）">
+        <div class="slider-meta"><span>回放音效</span><b id="audioVolVal">80%</b></div>
+        <input type="range" id="audioVol" min="0" max="100" step="5" value="80" aria-label="回放音效音量" />
+      </label>
+      <div class="pop-divider"></div>
+      <label class="slider-row" title="兵模相对真实尺寸的放大倍数">
+        <div class="slider-meta"><span>兵模尺寸</span><b id="miniScaleVal">×3</b></div>
+        <input type="range" id="miniScale" min="1" max="6" step="0.5" value="3" />
+      </label>
+      <label class="slider-row" title="垂直夸张：地图大多很平，放大高差更容易看出起伏">
+        <div class="slider-meta"><span>地形高差夸张</span><b id="exagVal">×1</b></div>
+        <input type="range" id="exag" min="1" max="6" step="0.5" value="1" />
+      </label>
+    </section>
+
+    <!-- 方案操作弹层（导出/导入与危险的清空操作明确隔离） -->
+    <section id="planPanel" class="popover" hidden aria-label="方案管理">
+      <div class="pop-head">
+        <b>战术方案</b>
+        <button type="button" class="icon pop-close" data-close="planPanel" aria-label="关闭">×</button>
+      </div>
+      <div class="menu-list">
+        <button type="button" id="exportBtn" title="把全部标注存成 .json 文件">
+          <span>导出方案 JSON</span>
+          <small>含所有地图标注</small>
+        </button>
+        <button type="button" id="importBtn" title="从 .json 文件合并导入标注">
+          <span>合并导入 JSON</span>
+          <small>保留现有标注</small>
+        </button>
+        <div class="pop-divider"></div>
+        <button type="button" id="clearBtn" class="danger" title="删除当前地图的全部标注（可撤销）">
+          <span>清空当前地图标注</span>
+          <small>支持 Ctrl+Z 撤销</small>
+        </button>
+      </div>
+    </section>
+
+    <!-- 左侧悬浮工具坞（按导航 / 推演 / 标绘分组 + 紧凑阵营色带） -->
+    <aside id="tools" aria-label="战术绘图工具">
+      <div id="toolBtns"></div>
+      <div class="divider"></div>
+      <div id="colorBtns" role="group" aria-label="讲解式配色"></div>
+      <div id="flightOpts" hidden>
+        <div class="routeHead"><b>飞行时间</b><span class="routeNote">实验</span></div>
+        <select id="flightKind" aria-label="飞行时间类别">
+          <option value="">仅测距与通视</option>
+          <option value="20">火炮</option>
+          <option value="30">迫击炮</option>
+          <option value="40">火箭炮</option>
+          <option value="300">弹道导弹</option>
+          <option value="200">空射巡航</option>
+        </select>
+        <div id="flightDetail" hidden>
+          <select id="flightUnit" aria-label="发射单位"></select>
+          <select id="flightAmmo" aria-label="弹种"></select>
+          <div id="flightAir" hidden>
+            <div class="flightLaunch">
+              <select id="flightAlt" aria-label="发射高度">
+                <option value="high">高空</option>
+                <option value="low">低空</option>
+              </select>
+              <select id="flightSpeed" aria-label="载机速度"></select>
+            </div>
+            <div class="flightHeading">
+              <label for="flightYaw">机头朝向</label>
+              <button type="button" id="flightForward" title="恢复正对目标"></button>
+            </div>
+            <input id="flightYaw" type="range" min="-180" max="180" step="1" value="0" />
+          </div>
+          <div class="routeNote" id="flightRange"></div>
+          <div id="flightResult"></div>
+        </div>
+      </div>
+      <div id="ringOpts" hidden>
+        <div class="cap">射程圈半径 · 米</div>
+        <select id="ringSel" aria-label="射程圈预设">
+          <option value="500">500 m</option>
+          <option value="1000">1.0 km</option>
+          <option value="1500">1.5 km</option>
+          <option value="2000" selected>2.0 km</option>
+          <option value="2500">2.5 km</option>
+          <option value="3000">3.0 km</option>
+          <option value="4000">4.0 km</option>
+          <option value="5000">5.0 km</option>
+          <option value="6000">6.0 km</option>
+          <option value="8000">8.0 km</option>
+          <option value="10000">10 km</option>
+          <option value="12000">12 km</option>
+          <option value="15000">15 km</option>
+          <option value="20000">20 km</option>
+          <option value="">自定义</option>
+        </select>
+        <input id="ringMeters" type="number" aria-label="射程圈半径（米）" min="1" max="100000" required value="2000" />
+        <small id="ringError" hidden>请输入 1 至 100000 的整数</small>
+      </div>
+      <div id="routeOpts" hidden>
+        <div class="routeHead"><b>机动规划</b><button type="button" class="icon" id="routeClose" title="取消（Esc）" aria-label="取消规划">×</button></div>
+        <div id="routeModes" role="group" aria-label="移动命令">
+          <button type="button" data-move="move" aria-pressed="true" title="尽量少绕路，避开水面与建筑">移动<small></small></button>
+          <button type="button" data-move="fast" aria-pressed="false" title="按车速和林地减速择路，自动上下公路">快速移动<small></small></button>
+        </div>
+        <label class="chk routeGraphOption" title="使用游戏主导航图和公路图。取消勾选可用原地表算法对比同一组途经点。"><input id="routeGraph" type="checkbox" />游戏导航图 <small>实验</small></label>
+        <select id="routeVehicle" aria-label="载具速度预设"><option value="">自定义速度</option></select>
+        <div class="routeSpeeds">
+          <label>公路<input id="routeRoad" type="number" min="1" max="500" step="any" value="80" required /></label>
+          <label>越野<input id="routeOff" type="number" min="1" max="500" step="any" value="40" required /></label>
+          <span>km/h</span>
+        </div>
+        <div class="routeSummary"><b id="routeDistance"></b><b id="routeTime"></b></div>
+        <div id="routeSplit"></div>
+        <div id="routeForest" hidden></div>
+        <div id="routeLegs"></div>
+        <div id="routeAlert" role="status" hidden></div>
+        <div class="routeNote">按静态地形估算，未计坡度、拥堵和加减速。路况下拉框只修正计时。</div>
+        <div class="routeActions">
+          <button type="button" id="routeUndo">退一点</button>
+          <button type="button" id="routeSave">保存路线 ↵</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 单位库抽屉（紧贴工具坞右侧，绝不遮挡顶栏与底栏） -->
+    <aside id="unitPanel" hidden aria-label="单位库">
+      <div class="uhead">
+        <div class="utitle">
+          <b>单位库 <small id="unitVersion" title="单位和武器数据对应的游戏版本"></small></b>
+          <label class="chk" title="勾选后放下单位不自动退出；不勾选时按住 Alt 点击也可临时连续放"><input type="checkbox" id="unitCont" />连续放置</label>
+          <button type="button" id="unitClose" class="icon" aria-label="关闭单位库" title="关闭（Esc）">×</button>
+        </div>
+        <input type="search" id="unitSearch" placeholder="搜索单位名…" />
+        <div class="urow">
+          <select id="unitNation" aria-label="国家"><option value="">全部阵营</option><option value="ru">俄罗斯</option><option value="us">美国</option></select>
+          <select id="unitCat" aria-label="兵种"><option value="">全部兵种</option></select>
+        </div>
+        <select id="unitSpec" aria-label="专精"><option value="">全部专精</option></select>
+        <div class="uhint" id="unitHint">点选一个单位后在地图上放置（放完自动退出）</div>
+      </div>
+      <div id="unitList"></div>
+    </aside>
+
+    <!-- 右侧单位详情卡 -->
+    <aside id="unitCard" hidden aria-label="选中单位详情"></aside>
+
+    <!-- 回放模式：左侧战报 / 击杀 / 出勤抽屉 -->
+    <aside id="replayDrawer" hidden aria-label="回放战报">
+      <div class="rp-colors" id="rpColors" role="group" aria-label="本机回放配色" title="仅调整本机配色，不改变观察视角或其他人的画面">
+        <span>我方</span>
+        <div class="rp-side">
+          <button type="button" data-own="0" aria-label="我方为 Alpha">A</button>
+          <button type="button" data-own="1" aria-label="我方为 Bravo">B</button>
+        </div>
+        <label for="rpSelf">本人</label>
+        <select id="rpSelf" aria-label="本人对应的玩家"></select>
+        <button type="button" id="rpColorEdit" class="rp-edit" title="编辑回放配色（逐玩家，RGB/HSL/HEX/吸管）">调色</button>
+      </div>
+      <div class="rp-povbar" id="rpPovBar" role="group" aria-label="阵营观察视角">
+        <button type="button" data-pov="all" class="on" title="上帝视角：双方全单位可见">全局视角</button>
+        <button type="button" data-pov="0" class="t0" title="切换到 Alpha固定视角与全队真实视野">Alpha</button>
+        <button type="button" data-pov="1" class="t1" title="切换到 Bravo固定视角与全队真实视野">Bravo</button>
+      </div>
+      <div class="rp-fowbar" id="rpFowBar" hidden>
+        <label class="chk" title="按所选阵营全队真实 3D 视野（含烟幕、林地、建筑与改装观瞄）渲染战争迷雾"><input type="checkbox" id="rpFowMesh" checked />阵营迷雾</label>
+        <label class="chk" title="勾选后隐藏未被发现的敌军与敌方补给；取消则以低透明虚影对比显示"><input type="checkbox" id="rpFowHide" checked />隐匿未发现敌军</label>
+      </div>
+      <div class="rp-tabs" id="rpTabs" role="tablist">
+        <button type="button" role="tab" data-tab="overview" class="on">战报</button>
+        <button type="button" role="tab" data-tab="kills">击杀</button>
+        <button type="button" role="tab" data-tab="sorties">出勤</button>
+      </div>
+      <div class="rp-catbar" id="rpCatBar" role="group" aria-label="兵种筛选">
+        <button type="button" data-cat="all" class="on">全部</button>
+        <button type="button" data-cat="Recon">侦查</button>
+        <button type="button" data-cat="Infantry">步兵</button>
+        <button type="button" data-cat="Combat">装甲</button>
+        <button type="button" data-cat="Support">支援</button>
+        <button type="button" data-cat="Helicopters">直升机</button>
+        <button type="button" data-cat="Air">固定翼</button>
+      </div>
+      <div id="rpBody"></div>
+    </aside>
+
+    <!-- 回放模式：右侧单位实时视野与状态卡 -->
+    <aside id="replayCard" hidden aria-label="回放单位详情"></aside>
+
+    <!-- 回放模式：底部中央时间轴控制坞 -->
+    <section id="replayDock" hidden aria-label="回放时间轴">
+      <button type="button" id="rpPlay" class="icon rp-play" aria-label="播放或暂停" title="播放/暂停（Space）">
+        <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+      </button>
+      <span id="rpTime" class="rp-time">00:00</span>
+      <div class="rp-scrub-wrap">
+        <div id="rpActivity" role="img" aria-label="柱高为分段击毁数，菱形表示占点归属变化"></div>
+        <div id="rpActivityHint" hidden></div>
+        <div id="rpPhaseTicks" class="rp-phase-ticks" aria-hidden="true"></div>
+        <div id="rpLifeBar" class="rp-life-bar" hidden aria-hidden="true"></div>
+        <input type="range" id="rpScrub" min="0" max="1000" step="100" value="0" aria-label="回放时间轴进度" />
+      </div>
+      <span id="rpDur" class="rp-time muted">00:00</span>
+      <span class="sep" aria-hidden="true"></span>
+      <div id="rpScore" class="rp-score" title="大比分（阶段占点结算 Victory Points）与当前阶段占点读条"><span class="t0">0</span><em>:</em><span class="t1">0</span></div>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="seg" id="rpSpeed" role="group" aria-label="播放倍速">
+        <button type="button" data-s="0.25">0.25×</button>
+        <button type="button" data-s="0.5">0.5×</button>
+        <button type="button" data-s="1">1×</button>
+        <button type="button" data-s="2">2×</button>
+        <button type="button" data-s="4" class="on">4×</button>
+        <button type="button" data-s="8">8×</button>
+        <button type="button" data-s="16">16×</button>
+      </div>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="rp-toggles">
+        <button type="button" id="rpTracersBtn" class="icon on" aria-label="弹道与尾迹" title="显示/隐藏开火弹道与导弹尾迹">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 20L19 5" /><path d="M13 5h6v6" /><path d="M4 14l4-4" opacity=".55" />
+          </svg>
+        </button>
+        <button type="button" id="rpSmokesBtn" class="icon on" aria-label="战场烟幕" title="显示/隐藏战场烟幕（含载具自烟与炮击烟幕弹，同步计入视野判定）">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6.5 18h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 8.5 3.8 3.8 0 0 0 6.5 18z" />
+          </svg>
+        </button>
+        <button type="button" id="rpSupplyBtn" class="icon on" aria-label="补给点" title="显示/隐藏战场补给堆与 100 m 补给圈">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 8l8-4 8 4v8l-8 4-8-4V8z" /><path d="M4 8l8 4 8-4" /><path d="M12 12v8" />
+          </svg>
+        </button>
+        <button type="button" id="rpLabelsBtn" class="icon on" aria-label="单位名牌" title="显示/隐藏单位文字名牌（隐藏后仅留军标，团战防遮挡）">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 7V5h16v2" /><path d="M12 5v14" /><path d="M9 19h6" />
+          </svg>
+        </button>
+        <button type="button" id="rpDrawerBtn" class="icon on" aria-label="战报抽屉" title="展开/收起左侧战报抽屉">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />
+          </svg>
+        </button>
+        <button type="button" id="rpExitBtn" class="icon danger" aria-label="退出回放" title="退出回放，返回战术沙盘">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6L6 18" /><path d="M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="rpSyncTag" hidden></div>
+    </section>
+
+    <!-- 拖拽 .replay.zip 全局投放浮层 -->
+    <div id="dropOverlay" hidden aria-hidden="true">
+      <div class="drop-box">
+        <svg class="ico" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9" /><polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="currentColor" stroke="none" />
+        </svg>
+        <b>松开即可加载《断箭》对局回放</b>
+        <span>支持 .replay.zip 文件。加入房间后，回放会上传并与房间成员共享</span>
+      </div>
+    </div>
+
+    <aside id="chatPanel" hidden aria-label="房间聊天">
+      <header>
+        <svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z"/><path d="M7.5 9h9m-9 4H13"/>
+        </svg>
+        <b>房间聊天</b>
+        <span id="chatStatus" role="status"></span>
+        <button type="button" class="icon" id="chatClose" aria-label="收起聊天" title="收起聊天（Esc）">
+          <svg class="ico" width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8h10"/></svg>
+        </button>
+      </header>
+      <section id="replyEditor" hidden aria-label="编辑快捷语">
+        <div class="quick-head"><b>我的快捷语</b><span id="replyCount"></span></div>
+        <div id="replyList"></div>
+        <div class="reply-actions">
+          <button type="button" id="replyAdd">＋ 添加</button>
+          <button type="button" id="replyReset">恢复默认</button>
+          <button type="button" id="replyCancel">取消</button>
+          <button type="button" id="replySave">保存</button>
+        </div>
+        <small>只保存在当前浏览器。空白和重复的短句会自动略过。</small>
+      </section>
+      <div class="chat-stream">
+        <div id="chatLog" role="log" aria-label="聊天消息" aria-live="polite" tabindex="0"></div>
+        <div id="chatEmpty"><b>还没人发言</b><span>全房间可见，所有人离开后清空</span></div>
+        <button type="button" id="chatLatest" hidden></button>
+      </div>
+      <div class="chat-compose">
+        <div class="quick-head"><span>快捷语</span><button type="button" id="editReplies" aria-label="编辑快捷语">编辑</button></div>
+        <div id="chatQuick" role="group" aria-label="一键发送快捷语"></div>
+        <p id="chatError" role="alert" hidden></p>
+        <div class="chat-entry">
+          <input type="text" id="chatInput" maxlength="200" autocomplete="off" placeholder="说点什么…  Enter 发送" aria-label="发言内容" />
+          <button type="button" id="chatSend" disabled>发送</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 多人房间弹层（默认公开房间列表 + 建公开房 + 私密房间） -->
+    <section id="roomPanel" class="popover" hidden aria-label="多人协同房间">
+      <div class="rph"><b>多人房间</b><span id="roomStatus">本地方案</span></div>
+      <label class="rpf">我的名字 <input id="roomName" maxlength="16" /></label>
+      <div id="roomLocal">
+        <div class="lobby-h">
+          <span>默认 / 公开房间</span>
+          <button type="button" id="roomRefresh" class="lobby-ref" title="刷新在线人数与复盘状态">刷新</button>
+        </div>
+        <div id="roomLobbyList" class="lobby-list"><div class="lobby-empty">加载房间列表…</div></div>
+        <div class="pop-divider"></div>
+        <div class="rpj"><input id="roomPubTitle" maxlength="28" placeholder="新建公开房间名（可选）" /><button type="button" id="roomCreatePub" class="primary">建公开房</button></div>
+        <label class="chk"><input type="checkbox" id="roomCarry" checked />建房时带上当前地图标注</label>
+        <details class="rp-priv">
+          <summary>私密房间 / 粘贴密钥加入</summary>
+          <div class="rp-priv-body">
+            <button type="button" id="roomCreate">创建私密房间（仅凭链接进入）</button>
+            <div class="rpj"><input id="roomJoinKey" placeholder="粘贴房间链接或 32 位密钥" /><button type="button" id="roomJoin">加入</button></div>
+          </div>
+        </details>
+      </div>
+      <div id="roomIn" hidden>
+        <div class="rp-cur"><span class="rp-cur-k">当前房间</span><b id="roomCurTitle">多人房间</b></div>
+        <div class="rpj"><input id="roomLink" readonly /><button type="button" id="roomCopy">复制</button></div>
+        <div class="lecture-box">
+          <div><b>讲解式</b><small id="lectureHint">讲解师控制回放，其他人自动跟随镜头</small></div>
+          <button type="button" id="lectureToggle" disabled>开始讲解</button>
+        </div>
+        <div class="rpm">在线 <span id="roomCount">1</span> 人 · 全员可标绘 · 回放进度同步</div>
+        <ul id="roomMembers"></ul>
+        <button type="button" id="roomSummon" title="其他人会收到提示，可以一键过来或跟随你的画面">召集大家到我这里</button>
+        <button type="button" id="roomLeave" class="danger">离开房间</button>
+      </div>
+    </section>
+
+    <!-- 底部左侧遥测胶囊（中央留白给即将上线的回放进度条） -->
+    <footer id="status">
+      <span id="forestTag" hidden>林地范围</span>
+      <span id="stGrid"></span>
+      <span id="stXY"></span>
+      <span id="stH"></span>
+      <span id="stCover"></span>
+      <span class="st-sep" aria-hidden="true"></span>
+      <span id="stScale"><i></i><b></b></span>
+      <span id="stSave">本地保存</span>
+    </footer>
+
+    <button id="gridBtn" type="button" aria-controls="gridPanel" aria-expanded="false" title="查找地图坐标（/）" aria-label="查找地图坐标">
+      <svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="15" height="15" rx="2"/><path d="M6.5 2v14m5-14v14M2 6.5h14m-14 5h14"/>
+        <rect x="6.5" y="6.5" width="5" height="5" fill="currentColor"/>
+      </svg>坐标 <kbd>/</kbd>
+    </button>
+    <section id="gridPanel" class="popover" hidden aria-label="坐标定位">
+      <div class="pop-head"><b>坐标定位</b><button type="button" class="icon pop-close" aria-label="关闭">×</button></div>
+      <form id="gridForm">
+        <input id="gridInput" type="text" aria-label="地图格号" placeholder="A4 或 A4-7" autocomplete="off" maxlength="10" aria-describedby="gridRange" />
+        <button type="submit">定位</button><button type="submit" id="gridSend">报点</button>
+      </form>
+      <div id="gridRange" role="status"></div>
+      <div class="grid-detail">
+        <div id="gridPad" role="group" aria-label="九宫格，地图北方朝上"></div>
+        <div><b>↑ 地图北方</b><p>先输入大格，再选小格。再次点击可选回整格。</p>
+          <div id="gridRoomHelp"><kbd>Y</kbd> 报小格<br><kbd>Shift + Y</kbd> 报整格</div>
+        </div>
+      </div>
+    </section>
+    <div id="gridCursor" hidden><i aria-hidden="true"></i><b></b></div>
+    <div id="gridMarker" hidden></div>
+    <button type="button" id="gridNotice" hidden></button>
+
+    <!-- 底部右侧快捷键说明按钮与浮卡（默认收起，不遮挡地图底边坐标） -->
+    <button type="button" id="hintBtn" aria-expanded="false" aria-controls="hintPanel" title="操作与快捷键说明">?</button>
+    <section id="hintPanel" class="popover" hidden aria-label="快捷键与操作说明">
+      <div class="pop-head">
+        <b>快捷键与操作</b>
+        <button type="button" class="icon pop-close" data-close="hintPanel" aria-label="关闭">×</button>
+      </div>
+      <div class="hint-grid">
+        <kbd>左键拖动</kbd><span>旋转视角（2D 平面旋转 / 3D 环绕）</span>
+        <kbd>中键拖动</kbd><span>平移摄像机</span>
+        <kbd>滚轮</kbd><span>缩放镜头</span>
+        <kbd>W A S D</kbd><span>移动地图（按住 Shift 加速）</span>
+        <kbd>/</kbd><span>查找格号，回车定位</span>
+        <kbd>Y / Shift + Y</kbd><span>报小格 / 整格（单人仅本地标亮）</span>
+        <kbd>T / F</kbd><span>切换 2D/3D · 适配全图</span>
+        <kbd>U / K / G / B / L</kbd><span>单位 · 烟幕 · 补给 · 拆楼 · 测距通视</span>
+        <kbd>N</kbd><span>机动规划 · 逐点点击或 Shift 连点，退格撤点，回车保存</span>
+        <kbd>Q / P / C / R / M / E</kbd><span>箭头 · 画笔 · 区域 · 射程圈 · 标记 · 橡皮</span>
+        <kbd>1 – 5</kbd><span>切换红蓝阵营色</span>
+        <kbd>Z / X / Del</kbd><span>选中单位转向 / 删除</span>
+        <kbd>Esc / 短按右键</kbd><span>取消当前操作</span>
+        <kbd>讲解式</kbd><span>在房间里开启。仅讲解师控制回放，拖动画面可暂离镜头，点击顶部按钮跟回。</span>
+        <kbd>回放模式</kbd><span>Space 播放/暂停 · ←/→ 快退/进 10s（Shift 30s）· [/] 变速</span>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

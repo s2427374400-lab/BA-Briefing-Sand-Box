@@ -1,0 +1,52 @@
+{
+ "format": "ba-sandbox",
+ "version": 1,
+ "exportedAt": "2026-12-19T06:47:08.051Z",
+ "marks": [
+  {
+   "map": "baltiisk-peninsula",
+   "type": "unit",
+   "color": "own",
+   "pts": [
+    [
+     3400,
+     4500
+    ]
+   ],
+   "unitId": 15,
+   "by": "沙盘示例",
+   "id": "d2acd08d-34d9-47d8-a50e-d71ab217632d",
+   "at": 1797662826873
+  },
+  {
+   "map": "baltiisk-peninsula",
+   "type": "mark",
+   "color": "warn",
+   "pts": [
+    [
+     5050,
+     4500
+    ]
+   ],
+   "label": "1 · 途经",
+   "by": "沙盘示例",
+   "id": "e770a949-c8b4-4517-abdf-039f78912f15",
+   "at": 1797662827324
+  },
+  {
+   "map": "baltiisk-peninsula",
+   "type": "mark",
+   "color": "warn",
+   "pts": [
+    [
+     5700,
+     4090
+    ]
+   ],
+   "label": "2 · 终点",
+   "by": "沙盘示例",
+   "id": "4962d0d0-8380-4ab9-97a3-86b409fede0d",
+   "at": 1797662827563
+  }
+ ]
+}

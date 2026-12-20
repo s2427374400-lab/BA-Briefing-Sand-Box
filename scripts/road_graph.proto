@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+// .ng 与 _roads.ng 使用相同坐标，主图按两维编号，路网第二维为 0。
+message RoadLink {
+  uint32 target = 1;
+  uint32 row = 2;
+  uint32 flags = 3;
+  float length = 4;
+}
+message RoadNode {
+  uint32 id = 1;
+  uint32 row = 2;
+  repeated RoadLink links = 3;
+  float x = 4;
+  float z = 5;
+  float height = 6;
+}
+message RoadGraph {
+  string scene = 1;
+  uint32 grid = 2;
+  uint32 step = 3;
+  uint32 count = 5;
+  uint32 rows = 6;
+  repeated RoadNode nodes = 7;
+}

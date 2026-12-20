@@ -1,0 +1,198 @@
+[
+ {
+  "key": "tank_ru",
+  "uid": "619de9f0908e4c8395fe036ffe6e3884",
+  "name": "Uralvagonzavod T-90AM Main Battle Tank",
+  "author": "MirzaArrafiERV_45",
+  "authorName": "Muhamad Mirza Arrafi",
+  "license": "CC Attribution",
+  "faces": 36488,
+  "url": "https://sketchfab.com/3d-models/uralvagonzavod-t-90am-main-battle-tank-619de9f0908e4c8395fe036ffe6e3884",
+  "yaw": 90
+ },
+ {
+  "key": "tank_us",
+  "uid": "1529f5d842cb4f578aa8cb672524f044",
+  "name": "M1A1 Abrams Main Battle Tank",
+  "author": "MirzaArrafiERV_45",
+  "authorName": "Muhamad Mirza Arrafi",
+  "license": "CC Attribution",
+  "faces": 69816,
+  "url": "https://sketchfab.com/3d-models/m1a1-abrams-main-battle-tank-1529f5d842cb4f578aa8cb672524f044",
+  "yaw": 180
+ },
+ {
+  "key": "ifv_ru",
+  "uid": "a843e922897c499ca53e718235b3875a",
+  "name": "BMP-2",
+  "author": "42manako",
+  "authorName": "42manako",
+  "license": "CC Attribution",
+  "faces": 113796,
+  "url": "https://sketchfab.com/3d-models/bmp-2-a843e922897c499ca53e718235b3875a",
+  "yaw": 90
+ },
+ {
+  "key": "ifv_us",
+  "uid": "ab022158ab5f4fbfa55d4142db7595ab",
+  "name": "M2 Bradley IFV",
+  "author": "42manako",
+  "authorName": "42manako",
+  "license": "CC Attribution",
+  "faces": 20463,
+  "url": "https://sketchfab.com/3d-models/m2-bradley-ifv-ab022158ab5f4fbfa55d4142db7595ab",
+  "yaw": 180
+ },
+ {
+  "key": "apc_ru",
+  "uid": "044fd9d120d74f2ca68eef451959fcb9",
+  "name": "BTR-80",
+  "author": "42manako",
+  "authorName": "42manako",
+  "license": "CC Attribution",
+  "faces": 42696,
+  "url": "https://sketchfab.com/3d-models/btr-80-044fd9d120d74f2ca68eef451959fcb9",
+  "yaw": 90
+ },
+ {
+  "key": "apc_us",
+  "uid": "b0c559a02c1842b0976a241c9a998360",
+  "name": "M1126 Infantry Carrier Vehicle",
+  "author": "cenobyte",
+  "authorName": "cenobyte",
+  "license": "CC Attribution",
+  "faces": 122141,
+  "url": "https://sketchfab.com/3d-models/m1126-infantry-carrier-vehicle-b0c559a02c1842b0976a241c9a998360",
+  "yaw": 0
+ },
+ {
+  "key": "light_ru",
+  "uid": "2b3a105cf2f64046ac19977ce35c1a5e",
+  "name": "GAZ-2330 Tigr",
+  "author": "42manako",
+  "authorName": "42manako",
+  "license": "CC Attribution",
+  "faces": 82467,
+  "url": "https://sketchfab.com/3d-models/gaz-2330-tigr-2b3a105cf2f64046ac19977ce35c1a5e",
+  "yaw": 90
+ },
+ {
+  "key": "light_us",
+  "uid": "ffbc4b053628413fb84acf5b89595d96",
+  "name": "HMMWV M998A1 (soft top)",
+  "author": "42manako",
+  "authorName": "42manako",
+  "license": "CC Attribution",
+  "faces": 20702,
+  "url": "https://sketchfab.com/3d-models/hmmwv-m998a1-soft-top-ffbc4b053628413fb84acf5b89595d96",
+  "yaw": 180
+ },
+ {
+  "key": "truck_ru",
+  "uid": "f953c51a5dbc4a15949f4dcc0905c4e8",
+  "name": "Ural 4320",
+  "author": "davidbroutian",
+  "authorName": "Brout",
+  "license": "CC Attribution",
+  "faces": 8492,
+  "url": "https://sketchfab.com/3d-models/ural-4320-f953c51a5dbc4a15949f4dcc0905c4e8",
+  "yaw": 180
+ },
+ {
+  "key": "truck_us",
+  "uid": "d1a986c5d7f34d9eb027e612502c4874",
+  "name": "M978 HEMTT",
+  "author": "42manako",
+  "authorName": "42manako",
+  "license": "CC Attribution",
+  "faces": 8477,
+  "url": "https://sketchfab.com/3d-models/m978-hemtt-d1a986c5d7f34d9eb027e612502c4874",
+  "yaw": 180
+ },
+ {
+  "key": "heli_ru",
+  "uid": "cf353814ef14488599336f752b85d5d4",
+  "name": "Russian Mil Mi-35M",
+  "author": "42manako",
+  "authorName": "42manako",
+  "license": "CC Attribution",
+  "faces": 74180,
+  "url": "https://sketchfab.com/3d-models/russian-mil-mi-35m-cf353814ef14488599336f752b85d5d4",
+  "yaw": 0
+ },
+ {
+  "key": "heli_us",
+  "uid": "c3b58008c46b45048fdd7dd283a3c8c8",
+  "name": "Boeing AH-64D Apache Combat Helicopter",
+  "author": "MirzaArrafiERV_45",
+  "authorName": "Muhamad Mirza Arrafi",
+  "license": "CC Attribution",
+  "faces": 21882,
+  "url": "https://sketchfab.com/3d-models/boeing-ah-64d-apache-combat-helicopter-c3b58008c46b45048fdd7dd283a3c8c8",
+  "yaw": 90
+ },
+ {
+  "key": "jet_ru",
+  "uid": "88b71eb848cf4418a95dff497c07cefc",
+  "name": "Su-25",
+  "author": "tnikita",
+  "authorName": "Ford mondeo",
+  "license": "CC Attribution",
+  "faces": 16077,
+  "url": "https://sketchfab.com/3d-models/su-25-88b71eb848cf4418a95dff497c07cefc",
+  "yaw": 180
+ },
+ {
+  "key": "jet_us",
+  "uid": "ea8edb08d79e4eafa9c794c581f88cf3",
+  "name": "General Dynamics F-16D Block 60",
+  "author": "MirzaArrafiERV_45",
+  "authorName": "Muhamad Mirza Arrafi",
+  "license": "CC Attribution",
+  "faces": 61543,
+  "url": "https://sketchfab.com/3d-models/general-dynamics-f-16d-block-60-ea8edb08d79e4eafa9c794c581f88cf3",
+  "yaw": 0
+ },
+ {
+  "key": "inf_ru",
+  "uid": "66df4b2856194d40a546afe2d1d77cfe",
+  "name": "Russian Soldier",
+  "author": "Bzovius",
+  "authorName": "Bzovius",
+  "license": "CC Attribution",
+  "faces": 51914,
+  "url": "https://sketchfab.com/3d-models/russian-soldier-66df4b2856194d40a546afe2d1d77cfe",
+  "yaw": 180
+ },
+ {
+  "key": "inf_us",
+  "uid": "88220551ef284e69a96327a11c29502c",
+  "name": "Army Character 1",
+  "author": "MirzaArrafiERV_45",
+  "authorName": "Muhamad Mirza Arrafi",
+  "license": "CC Attribution",
+  "faces": 9761,
+  "url": "https://sketchfab.com/3d-models/army-character-1-88220551ef284e69a96327a11c29502c",
+  "yaw": 180
+ },
+ {
+  "key": "prop_phone",
+  "uid": "6e9cbf3bce264ad79cdbf7b0e32ee63a",
+  "name": "Old Soviet Telephone",
+  "author": "hypercat17",
+  "authorName": "Ruslan Maer",
+  "license": "CC Attribution",
+  "faces": 10226,
+  "url": "https://sketchfab.com/3d-models/old-soviet-telephone-6e9cbf3bce264ad79cdbf7b0e32ee63a"
+ },
+ {
+  "key": "prop_radio",
+  "uid": "101e7684e876454992bdf0ef6934315c",
+  "name": "A7B USSR Military Radio set",
+  "author": "Ledger9o9",
+  "authorName": "EricKos",
+  "license": "CC Attribution",
+  "faces": 17412,
+  "url": "https://sketchfab.com/3d-models/a7b-ussr-military-radio-set-101e7684e876454992bdf0ef6934315c"
+ }
+]

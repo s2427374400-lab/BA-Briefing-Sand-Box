@@ -1,0 +1,16 @@
+# 前端静态站点多阶段构建（与游戏标牌解耦：上线时通过宿主机只读目录挂载 /usr/share/nginx/html/game）
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json vite.config.ts index.html ./
+COPY src ./src
+COPY public ./public
+RUN npm run build
+
+FROM nginx:1.27-alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+RUN printf 'User-agent: *\nDisallow: /\n' > /usr/share/nginx/html/robots.txt
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1/robots.txt >/dev/null || exit 1

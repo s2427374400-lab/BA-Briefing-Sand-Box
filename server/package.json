@@ -1,0 +1,16 @@
+{
+  "name": "ba-sandbox-sync",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "断箭沙盘的房间同步服务（y-websocket 协议）",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "lib0": "^0.2.119",
+    "ws": "^8.22.0",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33"
+  }
+}
