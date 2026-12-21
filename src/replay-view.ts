@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type * as Y from "yjs";
 import { MIN_DETECT_DIST, SMOKE_HEIGHT, type RubbleFootprint, type SmokePuff } from "./heightfield";
 import { activityBins } from "./replay-activity";
+import { planGarrisonBadges } from "./replay-garrison";
 import { ReplayAudio, type AudioListener } from "./replay-audio";
 import { downloadReplay } from "./replay-sync";
 import {
@@ -112,6 +113,9 @@ interface BldSquad {
   name: string;
   playerName: string;
   color: string;
+  netId: number;
+  unitId: number;
+  team: 0 | 1;
   clientId: number;
   /** 步兵存活人数（HP ÷ 5）；非步兵 / 无血量 = null */
   alive: number | null;
@@ -1892,6 +1896,7 @@ export class ReplayPlayer {
         const arr = buildings.get(bkey) ?? [];
         arr.push({
           tr: u.track, def, name, playerName: pl?.name ?? "", color: this.colors.player(u.track.clientId, u.track.team),
+          netId: u.track.netId, unitId: u.track.unitId, team: u.track.team,
           clientId: u.track.clientId, alive: this.squadAlive(u.track, this.tMs), entryMs: this.buildingEntryMs(u.track, this.tMs),
           p: { x: p.x, y: p.y }, compact: !sel && hideName, firing: u.firing, dim: dimmed, ghost: visState === "ghost",
           radarOn: radarOnAt(u.track, this.tMs),
@@ -1926,22 +1931,13 @@ export class ReplayPlayer {
       });
     }
 
-    // —— 每栋楼最多两组兵牌 ——
-    // 单玩家：同型号合并（人数相加）；合并后类型 ≤2 → 各一枚；类型 ≥3 → 已有折叠成 +N，后进入的一支单独一枚
-    // 多玩家争夺：每方玩家一组（最多 2 组），组内同型号合并、其余折叠 +N；多出来的玩家并入第 2 组折叠；配色跟随最后进入建筑的玩家
+    // —— 每栋楼最多两组兵牌：分组规则见 replay-garrison.ts（planGarrisonBadges）——
+    // 单玩家：同玩家同型号合并；≤2 类各一枚；≥3 类 → 已有折叠 +N + 后进单独一枚
+    // 同阵营多玩家：每方玩家一组（≤2 组），组内显示最后进入者所在组、其余折叠 +N；配色跟随最后进入建筑的玩家
+    // 两阵营争夺：两阵营各占一组（team 0 左 / team 1 右）；每组显示该阵营最后进入的小队所在组、其余折叠（名称显示 +N）；
+    //   配色 = 该阵营最后进入玩家的颜色；另一阵营不受影响，直到该阵营有新小队进入
     const byEntry = (a: BldSquad, b: BldSquad) => a.entryMs - b.entryMs || a.tr.netId - b.tr.netId;
-    const mergeByType = (list: BldSquad[]): BldSquad[][] => {
-      const by = new Map<number, BldSquad[]>();
-      for (const s of list) {
-        const arr = by.get(s.tr.unitId) ?? [];
-        arr.push(s);
-        by.set(s.tr.unitId, arr);
-      }
-      const groups = [...by.values()].map((g) => g.sort(byEntry));
-      groups.sort((a, b) => byEntry(a[0], b[0]));
-      return groups;
-    };
-    const makeBadge = (displayed: BldSquad[], folded: BldSquad[], color: string, host: { x: number; y: number }, off: number): UnitBadge => {
+    const makeBadge = (displayed: BldSquad[], folded: BldSquad[], color: string, host: { x: number; y: number }, off: number, foldInName = false): UnitBadge => {
       const shown = displayed.slice().sort(byEntry);
       const fold = folded.slice().sort(byEntry);
       const all = [...shown, ...fold];
@@ -1952,7 +1948,6 @@ export class ReplayPlayer {
       const countText = shown.length
         ? alives.every((v) => v != null) ? String(alives.reduce((a, b) => a + (b ?? 0), 0)) : `×${shown.length}`
         : `+${fold.length}`;
-      const foldText = shown.length && fold.length ? `+${fold.length}` : undefined;
       const sel = all.some((s) => s.tr.netId === this.selectedNetId) || (this.mergedSel !== null && all.some((s) => this.mergedSel!.includes(s.tr.netId)));
       const shownSet = new Set(shown);
       const totalAlive = all.every((s) => s.alive != null) ? all.reduce((a, s) => a + (s.alive ?? 0), 0) : null;
@@ -1966,10 +1961,12 @@ export class ReplayPlayer {
         ...fold.map(line),
       ].join("\n");
       const names = [...new Set(shown.map((s) => s.name))];
+      const shownName = shown.length ? (names.length === 1 ? names[0] : `${names[0]} 等 ${shown.length} 支`) : `${fold.length} 支小队`;
       return {
         key: `g:${all.map((s) => s.tr.netId).sort((a, b) => a - b).join(",")}`,
         netIds: all.map((s) => s.tr.netId),
-        name: shown.length ? (names.length === 1 ? names[0] : `${names[0]} 等 ${shown.length} 支`) : `${fold.length} 支小队`,
+        // 争夺组：有折叠时名称位置显示 +N（折叠的小队数）；其余模式名称显示代表小队名 + 角标 +N
+        name: foldInName && fold.length ? `+${fold.length}` : shownName,
         playerName: rep.playerName,
         color,
         unitId: rep.tr.unitId,
@@ -1987,7 +1984,7 @@ export class ReplayPlayer {
         x: host.x + off,
         y: host.y,
         countText,
-        foldText,
+        foldText: foldInName ? undefined : shown.length && fold.length ? `+${fold.length}` : undefined,
         titleOverride: title,
         merged: stats,
       };
@@ -1996,43 +1993,12 @@ export class ReplayPlayer {
     for (const list of buildings.values()) {
       const squads = [...new Map(list.map((s) => [s.tr.netId, s])).values()];
       if (!squads.length) continue;
-      const byPlayer = new Map<number, BldSquad[]>();
-      for (const s of squads) {
-        const arr = byPlayer.get(s.clientId) ?? [];
-        arr.push(s);
-        byPlayer.set(s.clientId, arr);
-      }
-      // 最后进入建筑的小队 / 玩家（平手按 netId 大者）
-      let last = squads[0];
-      for (const s of squads) if (s.entryMs > last.entryMs || (s.entryMs === last.entryMs && s.tr.netId > last.tr.netId)) last = s;
-      const color = this.colors.player(last.clientId, last.tr.team);
       const host = { x: squads[0].p.x, y: squads[0].p.y };
-      const plans: { displayed: BldSquad[]; folded: BldSquad[] }[] = [];
-      if (byPlayer.size <= 1) {
-        const types = mergeByType(squads);
-        if (types.length <= 2) {
-          for (const g of types) plans.push({ displayed: g, folded: [] });
-        } else {
-          // 种类 ≥3：后进入的一支单独显示，其余已有折叠为 +N
-          plans.push({ displayed: [], folded: squads.filter((s) => s !== last) });
-          plans.push({ displayed: [last], folded: [] });
-        }
-      } else {
-        const players = [...byPlayer.entries()]
-          .map(([cid, arr]) => ({ cid, arr, lastEntry: Math.max(...arr.map((s) => s.entryMs)), lastNet: Math.max(...arr.map((s) => s.tr.netId)) }))
-          .sort((a, b) => b.lastEntry - a.lastEntry || b.lastNet - a.lastNet);
-        const shown = players.slice(0, 2);
-        const extra = players.slice(2).flatMap((p) => p.arr).sort(byEntry);
-        shown.forEach((p, idx) => {
-          const types = mergeByType(p.arr);
-          const displayed = types[0] ?? [];
-          let folded = types.slice(1).flat().sort(byEntry);
-          if (idx === shown.length - 1 && extra.length) folded = folded.concat(extra);
-          if (displayed.length) plans.push({ displayed, folded });
-        });
-      }
+      const plans = planGarrisonBadges(squads);
       plans.forEach((pl, i) => {
-        const off = plans.length > 1 ? (i - (plans.length - 1) / 2) * 68 : 0;
+        // 同楼两枚兵牌边缘吸附：兵牌卡宽 56 × 0.9 = 50.4px，中心距 50.4 → 边缘贴合，看得出在同一建筑
+        const off = plans.length > 1 ? (i - (plans.length - 1) / 2) * 50.4 : 0;
+        const plColor = this.colors.player(pl.colorClientId, pl.colorTeam);
         if (pl.displayed.length === 1 && pl.folded.length === 0) {
           // 单支小队：按普通兵牌渲染（池键 u:<netId>，与其他未驻楼单位一致）
           const s = pl.displayed[0];
@@ -2041,7 +2007,7 @@ export class ReplayPlayer {
             netIds: [s.tr.netId],
             name: s.name,
             playerName: s.playerName,
-            color,
+            color: plColor,
             unitId: s.tr.unitId,
             optionIds: s.tr.optionIds,
             status: s.tr.status,
@@ -2061,7 +2027,7 @@ export class ReplayPlayer {
           });
           return;
         }
-        badges.push(makeBadge(pl.displayed, pl.folded, color, host, off));
+        badges.push(makeBadge(pl.displayed, pl.folded, plColor, host, off, pl.foldInName === true));
       });
     }
     this.labels.sync(badges, performance.now());
