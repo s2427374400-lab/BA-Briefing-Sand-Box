@@ -36,7 +36,7 @@ import type { Scenery } from "./scenery";
 import { smokeCloudTexture, smokeRingTexture } from "./smoke-tex";
 import { clearKillFeedCache, renderKillFeedHtml } from "./kill-feed";
 import { componentNames, damageNames, statusAt, stressNames } from "./unit-status";
-import { UnitLabels, type UnitBadge } from "./unit-labels";
+import { UnitLabels, type MergedBadgeStats, type UnitBadge } from "./unit-labels";
 import { CombatSim } from "./projectiles";
 import type { Store } from "./store";
 import type { ReplayMini } from "./minis";
@@ -102,6 +102,47 @@ export interface ReplayHost {
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4, 8, 16] as const;
 
+/** 压制颜色（与 unit-labels.ts 的 stressColors 一致；详情卡逐队列出时用） */
+const STRESS_COLORS = ["", "#ffd170", "#ff605f"] as const;
+
+/** 楼内小队（回放兵牌按楼分组 / 合并 / 折叠用） */
+interface BldSquad {
+  tr: ReplayUnitTrack;
+  def: UnitDef | undefined;
+  name: string;
+  playerName: string;
+  color: string;
+  clientId: number;
+  /** 步兵存活人数（HP ÷ 5）；非步兵 / 无血量 = null */
+  alive: number | null;
+  /** 当前在楼内的起始时刻（进入建筑的时间） */
+  entryMs: number;
+  p: { x: number; y: number };
+  compact: boolean;
+  firing: boolean;
+  dim: boolean;
+  ghost: boolean;
+  radarOn: boolean | null;
+}
+
+/** 详情卡弹药读数：单支小队 = 一个弹药池；合并兵牌 = 各队同武器行弹药池的数组（剩余 / 上限分别求和） */
+type CardAmmoEntry =
+  | { pool: AmmoPool | null; max: number }
+  | { max: number; items: { pool: AmmoPool | null; max: number }[] }
+  | null;
+
+interface MergedWeaponRow {
+  n: string;
+  a?: string;
+  g?: boolean;
+  at?: boolean;
+  pen?: number;
+  r: [number, number, number];
+  min?: number;
+  max: number;
+  items: { pool: AmmoPool | null; max: number }[];
+}
+
 export class ReplayPlayer {
   private group = new THREE.Group();
   private unitMesh: THREE.InstancedMesh;
@@ -144,8 +185,10 @@ export class ReplayPlayer {
   private colors = new ReplayColors([], 0);
   private selfByTeam: [number?, number?] = [];
   private colorPrefKey = "";
-  /** 选中单位详情卡里每个武器的弹药池（与 def.weapons 下标对应） */
-  private cardAmmo: ({ pool: AmmoPool | null; max: number } | null)[] = [];
+  /** 选中单位详情卡里每个武器的弹药池（与 def.weapons 下标对应；合并兵牌时为各队同武器行之和） */
+  private cardAmmo: CardAmmoEntry[] = [];
+  /** 合并兵牌选中：组内全部小队 netId（非 null 时详情卡聚合显示，并在名称处出现折叠选择页） */
+  private mergedSel: number[] | null = null;
   private teamView: "all" | 0 | 1 = "all";
   private showTeamFog = true;
   private hideUnspotted = true;
@@ -1068,6 +1111,7 @@ export class ReplayPlayer {
     this.loadedFileName = fileName;
     this.filterPlayerId = null;
     this.selectedNetId = null;
+    this.mergedSel = null;
     this.followSelected = false;
     this.catFilter = "all";
     this.killCatRole = "any";
@@ -1242,6 +1286,7 @@ export class ReplayPlayer {
     this.resolvedBuildings = [];
     this.lastRubbleCount = -1;
     this.selectedNetId = null;
+    this.mergedSel = null;
     this.followSelected = false;
     this.filterPlayerId = null;
     this.teamView = "all";
@@ -1671,6 +1716,138 @@ export class ReplayPlayer {
     this.killMesh.instanceMatrix.needsUpdate = true;
   }
 
+  /** 当前 inBuilding 区间的起始时刻（garrison 事件中 inBuilding=true 的那一条）；不在楼内返回 -1 */
+  private buildingEntryMs(track: ReplayUnitTrack, time: number): number {
+    const g = track.garrison;
+    for (let i = g.length - 1; i >= 0; i--) {
+      if (g[i].t <= time) return g[i].inBuilding ? g[i].t : -1;
+    }
+    return -1;
+  }
+
+  /** 步兵存活人数：每人 5 HP（游戏库全部 162 个步兵的 maxHealth = 成员数 × 5）；非步兵 / 无血量返回 null */
+  private squadAlive(track: ReplayUnitTrack, time: number): number | null {
+    const def = trackUnitDef(track);
+    if (!def || def.type !== "Infantry") return null;
+    const st = statusAt(track.status, true, time);
+    if (st.health == null) return null;
+    return Math.max(1, Math.ceil(st.health / 5));
+  }
+
+  /** 合并兵牌聚合：血量求和（上限也求和）、压制取最严重者的等级与比例、四部件取各队最严重等级 */
+  private aggregateStats(tracks: readonly ReplayUnitTrack[], time: number): MergedBadgeStats {
+    let hp = 0;
+    let hpMax = 0;
+    let hasH = false;
+    let hasM = false;
+    let ratio: number | null = null;
+    let level: number | null = null;
+    let anyStress = false;
+    let immune = false;
+    const comps: [number, number, number, number] = [0, 0, 0, 0];
+    let anyComp = false;
+    for (const tr of tracks) {
+      const def = trackUnitDef(tr);
+      const st = statusAt(tr.status, def?.type === "Infantry", time);
+      if (st.health != null) { hp += st.health; hasH = true; }
+      if (st.maxHealth != null) { hpMax += st.maxHealth; hasM = true; }
+      if (st.stressRatio != null) {
+        anyStress = true;
+        const lv = st.stressLevel ?? 0;
+        if (level == null || lv > level) level = lv;
+        ratio = Math.max(ratio ?? 0, st.stressRatio);
+      }
+      if (st.stressImmune) immune = true;
+      const c = st.components;
+      if (c) {
+        anyComp = true;
+        for (let i = 0; i < 4; i++) comps[i] = Math.max(comps[i], c[i + 1] ?? 0);
+      }
+    }
+    return {
+      health: hasH ? hp : null,
+      maxHealth: hasM ? hpMax : null,
+      stressRatio: anyStress ? ratio : null,
+      stressLevel: anyStress ? level : null,
+      stressImmune: !anyStress && immune && tracks.length > 0,
+      comps: anyComp ? comps : null,
+    };
+  }
+
+  /** 合并兵牌：同武器行弹药按小队求和（剩余与上限分别相加） */
+  private mergedWeaponRows(tracks: readonly ReplayUnitTrack[]): MergedWeaponRow[] {
+    const rows: MergedWeaponRow[] = [];
+    const by = new Map<string, MergedWeaponRow>();
+    for (const tr of tracks) {
+      const def = trackUnitDef(tr);
+      if (!def) continue;
+      const res = this.resolveWeaponAmmo(tr, def.weapons);
+      def.weapons.forEach((w, i) => {
+        const c = res[i];
+        if (!c || !c.max) return;
+        const key = `${w.n}|${w.a ?? ""}`;
+        let row = by.get(key);
+        if (!row) {
+          row = { n: w.n, a: w.a, g: w.g, at: w.at, pen: w.pen, r: w.r, min: w.min, max: 0, items: [] };
+          by.set(key, row);
+          rows.push(row);
+        }
+        row.max += c.max;
+        row.items.push({ pool: c.pool, max: c.max });
+      });
+    }
+    return rows;
+  }
+
+  /** 合并兵牌状态栏：血量合计；压制不合并（逐队列出等级与百分比）；部件取各队最严重等级 */
+  private mergedStatusBoxHtml(tracks: readonly ReplayUnitTrack[]): string {
+    if (!this.replay) return "";
+    const t = this.tMs;
+    const items = tracks.map((tr) => {
+      const def = trackUnitDef(tr);
+      return { tr, def, s: statusAt(tr.status, def?.type === "Infantry", t) };
+    });
+    let hp = 0;
+    let hpMax = 0;
+    let hasH = false;
+    let hasM = false;
+    let aliveSum = 0;
+    let aliveOk = true;
+    const comps = [0, 0, 0, 0];
+    let anyComp = false;
+    for (const x of items) {
+      if (x.s.health != null) { hp += x.s.health; hasH = true; }
+      if (x.s.maxHealth != null) { hpMax += x.s.maxHealth; hasM = true; }
+      if (x.def?.type === "Infantry") {
+        if (x.s.health == null) aliveOk = false;
+        else aliveSum += Math.max(1, Math.ceil(x.s.health / 5));
+      } else aliveOk = false;
+      const c = x.s.components;
+      if (c) {
+        anyComp = true;
+        for (let i = 0; i < 4; i++) comps[i] = Math.max(comps[i], c[i + 1] ?? 0);
+      }
+    }
+    const stressLines = items.map((x) => {
+      const nm = x.def?.name ?? `#${x.tr.unitId}`;
+      const pl = this.replay!.players.get(x.tr.clientId);
+      const c = this.colors.player(x.tr.clientId, x.tr.team);
+      const lv = x.s.stressLevel ?? 0;
+      const ratio = x.s.stressRatio;
+      const txt = ratio != null ? `${stressNames[lv]} ${Math.round(ratio * 100)}%` : x.s.stressImmune ? "免疫" : "—";
+      const col = lv > 0 ? STRESS_COLORS[Math.min(2, lv)] : "";
+      return `<div class="uc-stress-line"${col ? ` style="color:${col}"` : ""}><i class="pdot" style="background:${c}"></i>${esc(nm)} <span class="uc-pid" style="color:${c}">#${x.tr.netId}</span>${pl?.name ? ` · ${esc(pl.name)}` : ""}：${txt}</div>`;
+    }).join("");
+    const bad = componentNames.map((n, i) => [n, comps[i]] as const).filter(([, lv]) => lv > 0);
+    const compTxt = anyComp ? (bad.length ? bad.map(([n, lv]) => `${n}${damageNames[lv] ?? "受损"}`).join("、") : "全部正常") : "—";
+    const hpTxt = hasH ? `${Math.round(hp * 10) / 10}${hasM ? ` / ${Math.round(hpMax * 10) / 10}` : ""}` : "—";
+    const stateTxt = `${tracks.length} 支小队${aliveOk ? ` · 共 ${aliveSum} 人` : ""}`;
+    return `<div class="uc-stat"><span>状态</span><b>${stateTxt}</b></div>
+      <div class="uc-stat"><span>血量（合计）</span><b>${hpTxt}</b></div>
+      <div class="uc-stat uc-stat-wide"><span>压制（逐队，不合并）</span><b class="uc-stress-list">${stressLines || "—"}</b></div>
+      <div class="uc-stat uc-stat-wide"><span>部件（最严重）</span><b>${compTxt}</b></div>`;
+  }
+
   private placeLabels() {
     if (!this.replay || !this.frame || !this.view.hf) return;
     const r = this.replay;
@@ -1683,6 +1860,7 @@ export class ReplayPlayer {
     // 深色模式下，近景保留不重叠的文字，兵牌始终保留。使用投影坐标，避免逐帧读取 DOM 尺寸。
     const nameBoxes: { x: number; y: number; half: number }[] = [];
     const badges: UnitBadge[] = [];
+    const buildings = new Map<string, BldSquad[]>();
 
     for (const u of this.frame.units) {
       // 阵亡（含残骸）不再画兵牌，与 BA-Briefing unit-labels 的 `time >= unit.death` 跳过一致
@@ -1707,9 +1885,25 @@ export class ReplayPlayer {
         hideName = !sel && nameBoxes.some(b => Math.abs(p.y - b.y) < 19 && Math.abs(p.x - b.x) < half + b.half);
         if (!hideName) nameBoxes.push({ x: p.x, y: p.y, half });
       }
+      if (u.inBuilding) {
+        // 楼内小队先按建筑分组（garrisonAt 的建筑序号；找不到建筑时按 12 m 网格兜底），稍后合并 / 折叠成最多两组兵牌
+        const b = this.scenery.garrisonAt(u.x, u.y);
+        const bkey = b ? `b${b.idx}` : `p${Math.round(u.x / 12)},${Math.round(u.y / 12)}`;
+        const arr = buildings.get(bkey) ?? [];
+        arr.push({
+          tr: u.track, def, name, playerName: pl?.name ?? "", color: this.colors.player(u.track.clientId, u.track.team),
+          clientId: u.track.clientId, alive: this.squadAlive(u.track, this.tMs), entryMs: this.buildingEntryMs(u.track, this.tMs),
+          p: { x: p.x, y: p.y }, compact: !sel && hideName, firing: u.firing, dim: dimmed, ghost: visState === "ghost",
+          radarOn: radarOnAt(u.track, this.tMs),
+        });
+        buildings.set(bkey, arr);
+        continue;
+      }
       // Briefing 样式兵牌：底板/边框/剪影/血条/压制光晕/四部件由 unit-labels.ts 渲染
+      const alive = this.squadAlive(u.track, this.tMs);
       badges.push({
-        netId: nid,
+        key: `u:${nid}`,
+        netIds: [nid],
         name,
         playerName: pl?.name ?? "",
         color: this.colors.player(u.track.clientId, u.track.team),
@@ -1728,6 +1922,146 @@ export class ReplayPlayer {
         radarOn: radarOnAt(u.track, this.tMs),
         x: p.x,
         y: p.y,
+        countText: alive != null ? String(alive) : undefined,
+      });
+    }
+
+    // —— 每栋楼最多两组兵牌 ——
+    // 单玩家：同型号合并（人数相加）；合并后类型 ≤2 → 各一枚；类型 ≥3 → 已有折叠成 +N，后进入的一支单独一枚
+    // 多玩家争夺：每方玩家一组（最多 2 组），组内同型号合并、其余折叠 +N；多出来的玩家并入第 2 组折叠；配色跟随最后进入建筑的玩家
+    const byEntry = (a: BldSquad, b: BldSquad) => a.entryMs - b.entryMs || a.tr.netId - b.tr.netId;
+    const mergeByType = (list: BldSquad[]): BldSquad[][] => {
+      const by = new Map<number, BldSquad[]>();
+      for (const s of list) {
+        const arr = by.get(s.tr.unitId) ?? [];
+        arr.push(s);
+        by.set(s.tr.unitId, arr);
+      }
+      const groups = [...by.values()].map((g) => g.sort(byEntry));
+      groups.sort((a, b) => byEntry(a[0], b[0]));
+      return groups;
+    };
+    const makeBadge = (displayed: BldSquad[], folded: BldSquad[], color: string, host: { x: number; y: number }, off: number): UnitBadge => {
+      const shown = displayed.slice().sort(byEntry);
+      const fold = folded.slice().sort(byEntry);
+      const all = [...shown, ...fold];
+      const rep = (shown[0] ?? fold[0])!;
+      const statSrc = shown.length ? shown : fold;
+      const stats = this.aggregateStats(statSrc.map((s) => s.tr), this.tMs);
+      const alives = shown.map((s) => s.alive);
+      const countText = shown.length
+        ? alives.every((v) => v != null) ? String(alives.reduce((a, b) => a + (b ?? 0), 0)) : `×${shown.length}`
+        : `+${fold.length}`;
+      const foldText = shown.length && fold.length ? `+${fold.length}` : undefined;
+      const sel = all.some((s) => s.tr.netId === this.selectedNetId) || (this.mergedSel !== null && all.some((s) => this.mergedSel!.includes(s.tr.netId)));
+      const shownSet = new Set(shown);
+      const totalAlive = all.every((s) => s.alive != null) ? all.reduce((a, s) => a + (s.alive ?? 0), 0) : null;
+      const line = (s: BldSquad) => {
+        const pl = s.playerName ? ` · ${s.playerName}` : "";
+        return `· ${s.name} #${s.tr.netId}${pl}${s.alive != null ? ` · 人数 ${s.alive}` : ""}${shownSet.has(s) ? "" : "（已折叠）"}`;
+      };
+      const title = [
+        `${all.length} 支小队${totalAlive != null ? ` · 共 ${totalAlive} 人` : ""}${fold.length ? (shown.length ? `（显示 ${shown.length} 支，折叠 ${fold.length} 支）` : `（折叠 ${fold.length} 支）`) : ""}`,
+        ...all.filter((s) => shownSet.has(s)).map(line),
+        ...fold.map(line),
+      ].join("\n");
+      const names = [...new Set(shown.map((s) => s.name))];
+      return {
+        key: `g:${all.map((s) => s.tr.netId).sort((a, b) => a - b).join(",")}`,
+        netIds: all.map((s) => s.tr.netId),
+        name: shown.length ? (names.length === 1 ? names[0] : `${names[0]} 等 ${shown.length} 支`) : `${fold.length} 支小队`,
+        playerName: rep.playerName,
+        color,
+        unitId: rep.tr.unitId,
+        optionIds: rep.tr.optionIds,
+        foot: rep.def?.type === "Infantry",
+        time: this.tMs,
+        born: rep.tr.spawnMs,
+        deathMs: -1,
+        selected: sel,
+        firing: all.some((s) => s.firing),
+        dim: this.filterPlayerId !== null && all.every((s) => s.clientId !== this.filterPlayerId),
+        ghost: all.every((s) => s.ghost),
+        compact: rep.compact,
+        radarOn: rep.radarOn,
+        x: host.x + off,
+        y: host.y,
+        countText,
+        foldText,
+        titleOverride: title,
+        merged: stats,
+      };
+    };
+
+    for (const list of buildings.values()) {
+      const squads = [...new Map(list.map((s) => [s.tr.netId, s])).values()];
+      if (!squads.length) continue;
+      const byPlayer = new Map<number, BldSquad[]>();
+      for (const s of squads) {
+        const arr = byPlayer.get(s.clientId) ?? [];
+        arr.push(s);
+        byPlayer.set(s.clientId, arr);
+      }
+      // 最后进入建筑的小队 / 玩家（平手按 netId 大者）
+      let last = squads[0];
+      for (const s of squads) if (s.entryMs > last.entryMs || (s.entryMs === last.entryMs && s.tr.netId > last.tr.netId)) last = s;
+      const color = this.colors.player(last.clientId, last.tr.team);
+      const host = { x: squads[0].p.x, y: squads[0].p.y };
+      const plans: { displayed: BldSquad[]; folded: BldSquad[] }[] = [];
+      if (byPlayer.size <= 1) {
+        const types = mergeByType(squads);
+        if (types.length <= 2) {
+          for (const g of types) plans.push({ displayed: g, folded: [] });
+        } else {
+          // 种类 ≥3：后进入的一支单独显示，其余已有折叠为 +N
+          plans.push({ displayed: [], folded: squads.filter((s) => s !== last) });
+          plans.push({ displayed: [last], folded: [] });
+        }
+      } else {
+        const players = [...byPlayer.entries()]
+          .map(([cid, arr]) => ({ cid, arr, lastEntry: Math.max(...arr.map((s) => s.entryMs)), lastNet: Math.max(...arr.map((s) => s.tr.netId)) }))
+          .sort((a, b) => b.lastEntry - a.lastEntry || b.lastNet - a.lastNet);
+        const shown = players.slice(0, 2);
+        const extra = players.slice(2).flatMap((p) => p.arr).sort(byEntry);
+        shown.forEach((p, idx) => {
+          const types = mergeByType(p.arr);
+          const displayed = types[0] ?? [];
+          let folded = types.slice(1).flat().sort(byEntry);
+          if (idx === shown.length - 1 && extra.length) folded = folded.concat(extra);
+          if (displayed.length) plans.push({ displayed, folded });
+        });
+      }
+      plans.forEach((pl, i) => {
+        const off = plans.length > 1 ? (i - (plans.length - 1) / 2) * 68 : 0;
+        if (pl.displayed.length === 1 && pl.folded.length === 0) {
+          // 单支小队：按普通兵牌渲染（池键 u:<netId>，与其他未驻楼单位一致）
+          const s = pl.displayed[0];
+          badges.push({
+            key: `u:${s.tr.netId}`,
+            netIds: [s.tr.netId],
+            name: s.name,
+            playerName: s.playerName,
+            color,
+            unitId: s.tr.unitId,
+            optionIds: s.tr.optionIds,
+            status: s.tr.status,
+            foot: s.def?.type === "Infantry",
+            time: this.tMs,
+            born: s.tr.spawnMs,
+            deathMs: s.tr.deathMs,
+            selected: s.tr.netId === this.selectedNetId || (this.mergedSel !== null && this.mergedSel.includes(s.tr.netId)),
+            firing: s.firing,
+            dim: s.dim,
+            ghost: s.ghost,
+            compact: s.compact,
+            radarOn: s.radarOn,
+            x: host.x + off,
+            y: host.y,
+            countText: s.alive != null ? String(s.alive) : undefined,
+          });
+          return;
+        }
+        badges.push(makeBadge(pl.displayed, pl.folded, color, host, off));
       });
     }
     this.labels.sync(badges, performance.now());
@@ -1773,7 +2107,8 @@ export class ReplayPlayer {
   // ---------- 单位点选与视野检查 ----------
 
   selectUnit(netId: number | null) {
-    if (this.selectedNetId !== netId) this.followSelected = false;
+    if (this.selectedNetId !== netId || this.mergedSel !== null) this.followSelected = false;
+    this.mergedSel = null;
     this.selectedNetId = netId;
     this.syncLifeBar();
     if (netId === null) {
@@ -1783,6 +2118,22 @@ export class ReplayPlayer {
       this.syncSelectionOverlay(false);
       this.renderUnitCard();
     }
+    this.sync3D();
+    this.placeLabels();
+  }
+
+  /** 选中合并 / 折叠兵牌（组内 netId 列表）：详情卡聚合显示 + 折叠选择页；代表单位取列表第一个（射程圈 / 视野跟随它） */
+  selectMerged(ids: number[]) {
+    if (!ids.length) return this.selectUnit(null);
+    if (ids.length === 1) return this.selectUnit(ids[0]);
+    const same = this.mergedSel !== null && this.mergedSel.length === ids.length && this.mergedSel.every((x, i) => x === ids[i]);
+    if (same) return this.selectUnit(null);
+    this.followSelected = false;
+    this.mergedSel = ids.slice();
+    this.selectedNetId = ids[0];
+    this.syncLifeBar();
+    this.syncSelectionOverlay(false);
+    this.renderUnitCard();
     this.sync3D();
     this.placeLabels();
   }
@@ -1899,10 +2250,20 @@ export class ReplayPlayer {
     if (!this.replay || this.selectedNetId === null) return;
     this.updateCardAmmo();
     const box = document.getElementById("rcEyeBox");
+    const sbox = document.getElementById("rcStatusBox");
+    if (this.mergedSel && this.mergedSel.length > 1) {
+      // 合并兵牌：刷新合计状态（血量合计 / 压制逐队 / 部件最严重），不整卡重建
+      const tracks = this.mergedSel.map((id) => this.replay!.unitByNetId.get(id)).filter((x): x is ReplayUnitTrack => !!x);
+      if (sbox) sbox.innerHTML = this.mergedStatusBoxHtml(tracks);
+      if (box) {
+        box.className = "uc-eye";
+        box.innerHTML = `<span class="lbl-k">合并显示</span><b>${tracks.length} 支小队</b><span class="eye-note">名称处「折叠选择页」可选单支小队查看其状态与射程圈</span>`;
+      }
+      return;
+    }
     if (!box) return;
     const track = this.replay.unitByNetId.get(this.selectedNetId);
     if (!track) return;
-    const sbox = document.getElementById("rcStatusBox");
     if (sbox) sbox.innerHTML = this.statusBoxHtml(track);
     if (track.deathMs >= 0 && this.tMs >= track.deathMs) {
       const deathTxt = fmtTime(track.deathMs);
@@ -1938,8 +2299,15 @@ export class ReplayPlayer {
     for (const el of card.querySelectorAll<HTMLElement>(".wammo")) {
       const c = this.cardAmmo[Number(el.dataset.wi)];
       if (!c) { el.textContent = ""; continue; }
-      const left = c.pool ? ammoLeftAt(c.pool, this.tMs) : c.max;
-      el.textContent = `${Math.min(left, c.max)}/${c.max}`;
+      if ("items" in c) {
+        // 合并兵牌：各队同武器行的剩余 / 上限分别相加
+        let left = 0;
+        for (const it of c.items) left += it.pool ? ammoLeftAt(it.pool, this.tMs) : it.max;
+        el.textContent = `${Math.min(left, c.max)}/${c.max}`;
+      } else {
+        const left = c.pool ? ammoLeftAt(c.pool, this.tMs) : c.max;
+        el.textContent = `${Math.min(left, c.max)}/${c.max}`;
+      }
     }
   }
 
@@ -2038,10 +2406,140 @@ export class ReplayPlayer {
       <div class="uc-stat"><span>部件</span><b>${esc(compTxt)}</b></div>`;
   }
 
+  /** 合并兵牌详情卡：各队数值合计（血量 / 弹药），压制逐队列出；名称处折叠选择页可选单支小队（射程圈同步） */
+  private renderMergedCard(card: HTMLElement) {
+    if (!this.replay || !this.mergedSel) return;
+    const tracks = this.mergedSel.map((id) => this.replay!.unitByNetId.get(id)).filter((x): x is ReplayUnitTrack => !!x);
+    if (!tracks.length) { card.hidden = true; return; }
+    const rep = tracks[0];
+    const repDef = trackUnitDef(rep);
+    if (!repDef) { card.hidden = true; return; }
+    const pHex = this.colors.player(rep.clientId, rep.team);
+    const teamTag = this.colors.name(rep.team);
+    const colKey = this.colors.key(rep.team);
+    const km = (v: number) => (v > 0 ? formatDist(v) : "—");
+    const rows = this.mergedWeaponRows(tracks);
+    this.cardAmmo = rows.map((x) => ({ max: x.max, items: x.items }));
+    const weaponsHtml = rows.length
+      ? `<table>${rows.map((w, i) => {
+          const air = Math.max(w.r[1], w.r[2]);
+          return `<tr><td>${esc(w.n)}<span class="wammo" data-wi="${i}"></span><br><span class="sub">${esc(w.a ?? "")}${w.g ? " · 制导" : ""}${w.at ? " · 攻顶" : ""}${w.pen ? ` · 穿深 ${w.pen}` : ""}</span></td>
+            <td class="r">${w.r[0] ? `对地 ${km(w.r[0])}` : ""}${air ? `<br>对空 ${km(air)}` : ""}${w.min ? `<br>最小 ${km(w.min)}` : ""}</td></tr>`;
+        }).join("")}</table>`
+      : "";
+    // 名称处的折叠选择页：全部（合并）+ 每支小队（名称 + id，id 用归属玩家配色标注）
+    const picks = tracks.map((tr) => {
+      const d = trackUnitDef(tr) ?? unitDef(tr.unitId);
+      const p = this.replay!.players.get(tr.clientId);
+      const c = this.colors.player(tr.clientId, tr.team);
+      const alive = this.squadAlive(tr, this.tMs);
+      return `<button type="button" class="uc-pick-item" data-pick="${tr.netId}"><i class="pdot" style="background:${c}"></i>${esc(d?.name ?? `#${tr.unitId}`)} <span class="uc-pid" style="color:${c}">#${tr.netId}</span>${alive != null ? `<span class="uc-pick-n">${alive} 人</span>` : ""}${p ? `<small>${esc(p.name)}</small>` : ""}</button>`;
+    }).join("");
+    const names = [...new Set(tracks.map((tr) => trackUnitDef(tr)?.name ?? `#${tr.unitId}`))];
+    const summary = names.length === 1 ? `${names[0]} ×${tracks.length}` : `${names[0]} 等 ${tracks.length} 支`;
+    const playersTxt = [...new Set(tracks.map((tr) => this.replay!.players.get(tr.clientId)?.name ?? "未知玩家"))].join(" / ");
+    let aliveSum = 0;
+    let aliveOk = true;
+    let hpSum = 0;
+    let hpMaxSum = 0;
+    for (const tr of tracks) {
+      const d = trackUnitDef(tr);
+      const st = statusAt(tr.status, d?.type === "Infantry", this.tMs);
+      if (d?.type === "Infantry" && st.health != null) aliveSum += Math.max(1, Math.ceil(st.health / 5));
+      else aliveOk = false;
+      if (st.health != null) hpSum += st.health;
+      if (st.maxHealth != null) hpMaxSum += st.maxHealth;
+    }
+    const inBld = sampleUnitAt(rep, this.tMs)?.inBuilding;
+    card.hidden = false;
+    card.innerHTML = `<div class="uc-head">
+        <span class="ms">${unitIcon(repDef, colKey, 28, pHex)}</span>
+        <div class="uc-title">
+          <details class="uc-group-pick">
+            <summary><h3>${esc(summary)}</h3></summary>
+            <div class="uc-pick-list">
+              <button type="button" class="uc-pick-item on" data-pick="all">全部（合并 ${tracks.length} 支）</button>
+              ${picks}
+            </div>
+          </details>
+          <div class="sub"><i class="pdot" style="background:${pHex}"></i>${teamTag} · 合并兵牌 · ${esc(playersTxt)} · ${inBld ? "驻守建筑" : "在场"}</div>
+          <div class="sub">${esc(NATION_ZH[repDef.nation] ?? "")} · ${esc(CAT_ZH[repDef.cat] ?? repDef.cat)} · 点上方名称展开折叠页选单支小队（射程圈同步）</div>
+        </div>
+        <button type="button" class="icon uc-close" data-act="close" aria-label="关闭">${UI_ICONS.close}</button>
+      </div>
+      <div class="uc-stats">
+        <div class="uc-stat"><span>小队数</span><b>${tracks.length}</b><small>合并兵牌</small></div>
+        <div class="uc-stat"><span>人数（合计）</span><b>${aliveOk ? aliveSum : "—"}</b><small>步兵存活人数（HP÷5）</small></div>
+        <div class="uc-stat"><span>生命值（合计）</span><b>${hpMaxSum ? `${Math.round(hpSum * 10) / 10} / ${Math.round(hpMaxSum * 10) / 10}` : "—"}</b><small>各队血量相加</small></div>
+      </div>
+      <div class="uc-status" id="rcStatusBox">${this.mergedStatusBoxHtml(tracks)}</div>
+      <div class="uc-eye" id="rcEyeBox"></div>
+      ${weaponsHtml}
+      <div class="opts">
+        <label class="chk"><input type="checkbox" data-opt="rings" ${this.inspectOpts.rings ? "checked" : ""}/>射程圈</label>
+        <label class="chk"><input type="checkbox" data-opt="viewshed" ${this.inspectOpts.viewshed ? "checked" : ""}/>真实视野（含烟幕）</label>
+      </div>
+      <div class="btns">
+        <button type="button" data-act="focus">定位</button>
+        <button type="button" data-act="follow" class="${this.followSelected ? "on" : ""}">${this.followSelected ? "跟随中" : "跟随视角"}</button>
+        <button type="button" data-act="filter">${this.filterPlayerId === rep.clientId ? "全员" : "仅看此人"}</button>
+      </div>`;
+    this.updateSelectedCardLive();
+    card.querySelector('[data-act="close"]')?.addEventListener("click", () => this.selectUnit(null));
+    card.querySelectorAll<HTMLButtonElement>(".uc-pick-item").forEach((b) => {
+      b.addEventListener("click", () => {
+        const v = b.dataset.pick;
+        if (!v || v === "all") {
+          card.querySelectorAll(".uc-pick-item").forEach((x) => x.classList.toggle("on", x === b));
+          return;
+        }
+        this.selectUnit(Number(v));
+      });
+    });
+    card.querySelectorAll<HTMLInputElement>("input[data-opt]").forEach((el) => {
+      el.addEventListener("change", () => {
+        this.inspectOpts[el.dataset.opt as "rings" | "viewshed"] = el.checked;
+        this.syncSelectionOverlay(false);
+        this.renderUnitCard();
+      });
+    });
+    card.querySelector('[data-act="focus"]')?.addEventListener("click", () => {
+      const alive = unitPhaseAt(rep, this.tMs) === "alive";
+      const s = (alive ? sampleUnitAt(rep, this.tMs) : null) ?? { x: rep.x[0], y: rep.y[0] };
+      if (!alive) this.seek(rep.spawnMs + 500, true, false, true);
+      this.flyToPoint(s.x, s.y, 1200);
+    });
+    card.querySelector('[data-act="follow"]')?.addEventListener("click", () => {
+      this.host.onLocalCamera();
+      this.followSelected = !this.followSelected;
+      if (this.followSelected) {
+        const s = unitPhaseAt(rep, this.tMs) === "alive" ? sampleUnitAt(rep, this.tMs) : null;
+        if (!s) this.seek(rep.spawnMs + 500, true, false, true);
+        else if (!s.inTransport) this.view.centerOn(s.x, s.y, 0.55);
+      }
+      const btn = card.querySelector<HTMLButtonElement>('[data-act="follow"]');
+      if (btn) {
+        btn.classList.toggle("on", this.followSelected);
+        btn.textContent = this.followSelected ? "跟随中" : "跟随视角";
+      }
+    });
+    card.querySelector('[data-act="filter"]')?.addEventListener("click", () => {
+      this.filterPlayerId = this.filterPlayerId === rep.clientId ? null : rep.clientId;
+      this.sync3D();
+      this.placeLabels();
+      this.renderUnitCard();
+      this.renderDrawer();
+    });
+  }
+
   private renderUnitCard() {
     const card = $("replayCard");
     if (!this.replay || this.selectedNetId === null) {
       card.hidden = true;
+      return;
+    }
+    if (this.mergedSel && this.mergedSel.length > 1) {
+      this.renderMergedCard(card);
       return;
     }
     const track = this.replay.unitByNetId.get(this.selectedNetId);
@@ -2752,8 +3250,14 @@ export class ReplayPlayer {
       if (!el || e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
-      const nid = Number(el.dataset.nid);
-      this.selectUnit(this.selectedNetId === nid ? null : nid);
+      const ids = (el.dataset.ids ?? "").split(",").map(Number).filter((v) => Number.isFinite(v) && v > 0);
+      if (!ids.length) return;
+      if (ids.length === 1) {
+        const already = this.selectedNetId === ids[0] && this.mergedSel === null;
+        this.selectUnit(already ? null : ids[0]);
+      } else {
+        this.selectMerged(ids);
+      }
     });
   }
 }
